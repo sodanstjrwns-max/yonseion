@@ -38,9 +38,13 @@ import { api } from './routes/api'
 import { admin } from './routes/admin'
 import { member } from './routes/member'
 import { getSession, sessionSecret } from './lib/auth'
-import { googleHide } from './lib/google-hide'
+import { googleHide, isGoogleCrawler, isGoogleHiddenPath } from './lib/google-hide'
+import { installGoogleSitemap } from './lib/google-sitemap'
 
 const app = new Hono<{ Bindings: Bindings }>()
+
+// 구글용 사이트맵 정리 (2026-12-09) — 구글 크롤러에는 가린 주소를 뺀 사이트맵, /sitemap-cleanup.xml 은 서치 콘솔 제출용. 설명은 lib/google-sitemap.ts
+installGoogleSitemap(app, { isCrawler: isGoogleCrawler, isHidden: isGoogleHiddenPath, hiddenSince: '2026-11-10' })
 
 // 얇은 백과사전 slug 판정 (리치 레이어 우선 — EncyclopediaDetail 과 같은 순서)
 function isThinEncycloSlug(slug: string): boolean {
