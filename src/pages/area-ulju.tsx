@@ -246,17 +246,17 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
         </div>
         <aside class="sidebar">
           <div class="sidebar-box">
-            <h4>병원 위치</h4>
+            <h3>병원 위치</h3>
             <p style="font-size:.86rem;line-height:1.7">${clinic.address}</p>
             <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem">${clinic.subway}</p>
           </div>
           <div class="sidebar-box">
-            <h4>진료시간</h4>
+            <h3>진료시간</h3>
             <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
             <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
-            <h4>상담·예약</h4>
+            <h3>상담·예약</h3>
             <a href="/reservation">예약 상담 신청</a>
             <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
             <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약</a>

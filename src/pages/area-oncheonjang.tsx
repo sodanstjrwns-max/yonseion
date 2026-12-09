@@ -152,23 +152,23 @@ export function OncheonjangExtraPage(slug: string) {
         </div>
         <aside class="sidebar">
           <div class="sidebar-box">
-            <h4>진료 의료진</h4>
+            <h3>진료 의료진</h3>
             <p style="font-weight:600;color:var(--ink)">${doc.name} ${doc.role}</p>
             <p class="muted" style="font-size:.85rem;margin:.4rem 0 .8rem">${doc.title}</p>
             <a href="/doctors/${doc.slug}" class="link-arrow" style="font-size:.88rem">소개 보기 <i class="fas fa-arrow-right"></i></a>
           </div>
           <div class="sidebar-box">
-            <h4>오시는 길</h4>
+            <h3>오시는 길</h3>
             <p style="font-size:.86rem;line-height:1.7">${clinic.address}</p>
             <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem">${clinic.subway}</p>
           </div>
           <div class="sidebar-box">
-            <h4>진료시간</h4>
+            <h3>진료시간</h3>
             <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
             <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
-            <h4>상담</h4>
+            <h3>상담</h3>
             <a href="/reservation">예약 상담 신청</a>
             <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
             <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약</a>

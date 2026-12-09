@@ -53,7 +53,7 @@ export function FaqPage() {
   `
   return Layout({
     title: `자주 묻는 질문 | ${clinic.nameKo}`,
-    description: `${clinic.nameKo} FAQ — 심미보철, 임플란트(All-on-X), 접착수복, 턱관절 치료에 대해 자주 묻는 질문과 답변.`,
+    description: `${clinic.nameKo} FAQ — 심미보철, 임플란트(All-on-X), 접착수복, 턱관절 치료에 대해 자주 묻는 질문과 답변. ${groups.map(([, g]) => g.label).join(', ')} 분야 질문 ${allFaqs().length}개.`,
     path: '/faq',
     jsonLd: [breadcrumbSchema(crumb), faqSchema(allFaqs())],
   }, fullBody)

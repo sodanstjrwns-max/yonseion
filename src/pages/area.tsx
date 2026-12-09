@@ -155,31 +155,31 @@ export function AreaPage(comboSlug: string) {
         <aside class="sidebar">
           ${raw(doc ? `
           <div class="sidebar-box">
-            <h4>담당 의료진</h4>
+            <h3>담당 의료진</h3>
             <p style="font-weight:600;color:var(--ink)">${doc.name} ${doc.role}</p>
             <p class="muted" style="font-size:.85rem;margin:.4rem 0 .8rem">${doc.title}</p>
             <a href="/doctors/${doc.slug}" class="link-arrow" style="font-size:.88rem">소개 보기 <i class="fas fa-arrow-right"></i></a>
           </div>` : '')}
           <div class="sidebar-box">
-            <h4>${region.name} → 병원 교통</h4>
+            <h3>${region.name} → 병원 교통</h3>
             <p style="font-size:.86rem;line-height:1.7">${region.transit}</p>
             <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem"><i class="fas fa-location-arrow" style="font-size:.78rem;color:var(--gold)"></i> 약 ${region.distance}</p>
             <p class="muted" style="font-size:.8rem;margin-top:.4rem">인근: ${region.landmark}</p>
           </div>
           <div class="sidebar-box">
-            <h4>진료시간</h4>
+            <h3>진료시간</h3>
             <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
             <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
-            <h4>상담</h4>
+            <h3>상담</h3>
             <a href="/reservation">예약 상담 신청</a>
             <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
             <a href="/directions">오시는 길</a>
           </div>
           <!-- 병원 종합 안내(허브) 링크는 본문 첫 줄로 이동 — 페이지당 허브 링크 2개(본문 1 + 푸터 1) -->
           <div class="sidebar-box">
-            <h4>인근 지역 안내</h4>
+            <h3>인근 지역 안내</h3>
             ${raw(seoRegions.filter((r) => r.slug !== region.slug).slice(0, 4).map((r) => `<a href="/area/${r.slug}-${treatment.slug}">${r.name} ${treatment.name}</a>`).join(''))}
           </div>
         </aside>
@@ -333,17 +333,17 @@ export function OncheonjangHubPage() {
         </div>
         <aside class="sidebar">
           <div class="sidebar-box">
-            <h4>${clinic.nameKo}</h4>
+            <h3>${clinic.nameKo}</h3>
             <p style="font-size:.86rem;line-height:1.7">${clinic.address}</p>
             <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem">${clinic.subway}</p>
           </div>
           <div class="sidebar-box">
-            <h4>진료시간</h4>
+            <h3>진료시간</h3>
             <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
             <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
-            <h4>상담·예약</h4>
+            <h3>상담·예약</h3>
             <a href="/reservation">예약 상담 신청</a>
             <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
             <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약</a>
@@ -374,7 +374,8 @@ export function OncheonjangHubPage() {
   </section>
   `
   const title = '온천장 치과 · 동래 치과 | 연세온치과'
-  const description = `온천장 치과 ${clinic.nameKo} — 1호선 온천장역 1·5번 출구 도보 3분(${clinic.address}). 치과보철과·통합치의학과 전문의 진료, ${clinic.hoursSummary}, ${clinic.closedDays}.`
+  // 검색 설명 160자 이내: 주소 끝의 괄호(동·건물명)는 설명문에서만 생략
+  const description = `온천장 치과 ${clinic.nameKo} — 1호선 온천장역 1·5번 출구 도보 3분(${clinic.address.replace(/\s*\([^)]*\)\s*$/, '')}). 치과보철과·통합치의학과 전문의 진료, ${clinic.hoursSummary}, ${clinic.closedDays}.`
   return Layout({
     title,
     description,

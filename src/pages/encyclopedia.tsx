@@ -18,6 +18,14 @@ import type { Enrichment } from '../data/encyclopedia-enrich/types'
 //  · 경량 레이어: glossary.ts (500+ 용어, 한 문장 정의)
 // ============================================================================
 
+// 검색 설명: 정의가 80자에 못 미치면 그 용어의 이름·분류를 덧붙인다 (화면·구조화 데이터의 정의 문장은 그대로)
+const encDesc = (text: string, term: string, termEn?: string, category?: string): string => {
+  let d = (text || '').replace(/\s+/g, ' ').trim()
+  if (d.length < 80) d = `${d} ${term}${termEn ? `(${termEn})` : ''} — ${clinic.nameKo} 치과 백과사전${category ? ` ${category} 분야` : ''} 용어 풀이.`
+  if (d.length > 155) d = d.slice(0, 154).replace(/\s+\S*$/, '') + '…'
+  return d
+}
+
 const glossaryCategories = (() => {
   const seen: string[] = []
   for (const e of glossary) if (!seen.includes(e.category)) seen.push(e.category)
@@ -249,7 +257,7 @@ export function EncyclopediaDetail(slug: string) {
   `
   return Layout({
     title: `${entry.term}이란? | 치과 백과사전 | ${clinic.nameKo}`,
-    description: entry.oneLiner,
+    description: encDesc(entry.oneLiner, entry.term, (entry as any).termEn, (entry as any).category),
     path: `/encyclopedia/${entry.slug}`,
     robots: isThinEncyclo(entry) ? NOINDEX_FOLLOW : undefined,
     jsonLd: [
@@ -341,7 +349,7 @@ export function GlossaryDetail(slug: string) {
   `
   return Layout({
     title: `${entry.term}(${entry.termEn})이란? | 치과 백과사전 | ${clinic.nameKo}`,
-    description: entry.def,
+    description: encDesc(entry.def, entry.term, entry.termEn, entry.category),
     path: `/encyclopedia/${entry.slug}`,
     robots: isThinGlossary(entry) ? NOINDEX_FOLLOW : undefined, // 한 문장 정의만 있는 경량 용어 → noindex, follow
     jsonLd: [

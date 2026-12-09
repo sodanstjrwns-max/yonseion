@@ -197,7 +197,7 @@ export function CaseDetailPage(cs: CaseItem, isMember = false, siblings: CaseIte
     if (after && !isMember) {
       return `
       <div data-reveal style="margin-bottom:3rem">
-        <h3 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label}</h3>
+        <h2 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label}</h2>
         <div style="position:relative;${box};overflow:hidden;border-radius:4px;background:var(--paper-2)">
           ${before
             ? `<img src="${before}" alt="${altOf('치료 전')}" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
@@ -211,7 +211,7 @@ export function CaseDetailPage(cs: CaseItem, isMember = false, siblings: CaseIte
     if (before && after) {
       return `
       <div data-reveal style="margin-bottom:3rem">
-        <h3 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label}</h3>
+        <h2 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label}</h2>
         <div class="compare" data-compare style="position:relative;${box};overflow:hidden;border-radius:4px;background:var(--paper-2);cursor:ew-resize">
           <img src="${after}" alt="${altOf('치료 후')}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
           <div class="compare-top" style="position:absolute;inset:0;clip-path:inset(0 50% 0 0)">
@@ -227,7 +227,7 @@ export function CaseDetailPage(cs: CaseItem, isMember = false, siblings: CaseIte
     const single = before || after
     return `
     <div data-reveal style="margin-bottom:3rem">
-      <h3 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label} (${before ? '치료 전' : '치료 후'})</h3>
+      <h2 style="font-family:var(--serif-kr);font-size:1.2rem;margin-bottom:1rem">${label} (${before ? '치료 전' : '치료 후'})</h2>
       <img src="${single}" alt="${altOf(before ? '치료 전' : '치료 후')}" style="width:100%;${face ? 'max-width:440px;display:block;margin:0 auto;' : ''}border-radius:4px" loading="lazy">
     </div>`
   }
@@ -378,12 +378,12 @@ export function ColumnsPage(items: Column[], pageQ = 1, treatment?: string) {
           return `
           <a class="col-card" href="/column/${col.slug}" data-reveal data-reveal-delay="${(i % 3) + 1}">
             ${media}
-            <span class="col-body">
+            <div class="col-body">
               <span class="col-date">${fmt(col.createdAt)}</span>
-              <span class="col-title">${col.title}</span>
+              <h2 class="col-title">${col.title}</h2>
               <span class="col-excerpt">${col.excerpt}</span>
               ${doc ? `<span class="col-author"><i class="fas fa-user-doctor"></i> ${doc.name} ${doc.role}</span>` : `<span class="col-author"><i class="fas fa-hospital"></i> ${clinic.nameKo} 발행</span>`}
-            </span>
+            </div>
           </a>`
         }).join('')}
       </div>${pagerHtml(`/column?${tx ? `treatment=${tx.slug}&` : ''}`, page, pages)}` : emptyState('칼럼을 준비하고 있습니다', '원장이 직접 쓰는 치아 건강 이야기가 곧 게시됩니다.'))}
@@ -401,7 +401,7 @@ export function ColumnsPage(items: Column[], pageQ = 1, treatment?: string) {
     .col-thumb--ph{ display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#1a2c4a,#0c1830); color:rgba(224,201,155,.55); font-size:2.4rem; }
     .col-body{ display:flex; flex-direction:column; gap:.5rem; padding:1.4rem 1.5rem 1.6rem; flex:1; }
     .col-date{ font-family:var(--serif,serif); font-size:.85rem; color:var(--mist-2,#8A93A6); font-variant-numeric:oldstyle-nums; }
-    .col-title{ font-family:var(--serif-kr,var(--serif,serif)); font-size:1.28rem; line-height:1.35; color:var(--ink,#14243E); letter-spacing:-.01em; }
+    .col-title{ font-family:var(--serif-kr,var(--serif,serif)); font-size:1.28rem; font-weight:inherit; line-height:1.35; color:var(--ink,#14243E); letter-spacing:-.01em; }
     .col-excerpt{ font-size:.92rem; line-height:1.6; color:var(--mist,#6b7280); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .col-author{ margin-top:auto; padding-top:.7rem; font-size:.82rem; color:var(--mist-2,#8A93A6); display:flex; align-items:center; gap:.4rem; }
     .col-author i{ color:#AE8A4C; }
@@ -651,7 +651,7 @@ export async function VideoPage() {
             <img src="${thumbUrl(v.id)}" alt="${v.title} — 연세온치과 유튜브 영상 썸네일" loading="lazy" width="480" height="360">
             <span class="video-play" aria-hidden="true"><i class="fas fa-play"></i></span>
           </div>
-          <p class="video-title">${v.title}</p>
+          <h2 class="video-title">${v.title}</h2>
         </a>`).join('')}
     </div>
     <div style="text-align:center;margin-top:2.4rem">
@@ -679,7 +679,7 @@ export async function VideoPage() {
     .video-play i{ width:58px;height:58px;border-radius:50%;background:rgba(220,40,40,.92);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;padding-left:4px;box-shadow:0 4px 16px rgba(0,0,0,.3);transition:transform .3s var(--ease) }
     .video-card:hover .video-play{ background:rgba(0,0,0,.28) }
     .video-card:hover .video-play i{ transform:scale(1.12) }
-    .video-title{ margin-top:.85rem;font-size:.98rem;font-weight:600;color:var(--navy);line-height:1.5;word-break:keep-all }
+    .video-title{ margin-top:.85rem;font-size:.98rem;font-weight:600;color:var(--navy);line-height:1.5;letter-spacing:inherit;word-break:keep-all }
     .video-card:hover .video-title{ color:var(--gold-2) }
     @media (max-width:820px){ .video-grid{ grid-template-columns:1fr;gap:1.4rem } }
   </style>
