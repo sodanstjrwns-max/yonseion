@@ -11,6 +11,7 @@ import { breadcrumbSchema, articleSchema } from '../lib/schema'
 import type { CaseItem, Column, Notice } from '../data/types'
 import { autoLink } from '../lib/inlink'
 import { getMergedVideos } from '../lib/youtube'
+import { ARTICLE_VIDEO_CSS, hasArticleVideo, videoSchemas } from '../lib/article-video'
 import { isThinNotice, NOINDEX_FOLLOW } from '../lib/thin-content'
 import { columnThumbLite } from '../lib/column-og'
 
@@ -501,7 +502,7 @@ export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: 
     .toc-box .toc-sub{padding-left:.9rem;font-size:.8rem;color:var(--ink-soft,#6b7280);position:relative}
     .toc-box .toc-sub::before{content:'ㄴ';position:absolute;left:0;color:var(--line,#d8dce3);font-size:.72rem}
     html{scroll-behavior:smooth}
-    .prose h2,.prose h3{scroll-margin-top:90px}
+    .prose h2,.prose h3{scroll-margin-top:90px}${raw(hasArticleVideo(col.contentHtml) ? ARTICLE_VIDEO_CSS : '')}
   </style>
   <script>fetch('/api/views/column/${col.id}',{method:'POST'}).catch(function(){});</script>
   ${raw(LIST_CSS)}
@@ -551,6 +552,7 @@ export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: 
     },
     bc,
     ...(faqs.length ? [{ '@type': 'FAQPage', '@id': url + '#faq', mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })) }] : []),
+    ...videoSchemas(col.contentHtml, { base: BASE, url, title: col.title, description: desc, date: col.updatedAt || col.createdAt }),
   ]
   return Layout({
     title: col.metaTitle || `${col.title} | ${clinic.nameKo}`,

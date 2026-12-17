@@ -13,6 +13,7 @@ const hash = (f: string) => createHash('sha256').update(readFileSync(f)).digest(
 export default defineConfig({
   define: {
     __IMMERSIVE_JS_V__: JSON.stringify(hash('public/static/js/immersive.js')),
+    __RTE_VIDEO_V__: JSON.stringify(hash('public/static/js/rte-video.js')),
     __IMMERSIVE_CSS_V__: JSON.stringify(hash('public/static/css/immersive.css')),
   },
   plugins: [

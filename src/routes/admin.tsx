@@ -1,6 +1,7 @@
 // ============================================================================
 // 관리자 — 로그인 / 대시보드 / 예약 관리 / 케이스·칼럼·공지 작성 / 이미지 업로드
 // ============================================================================
+import { VIDEO_KEY_RE, VIDEO_MAX, VIDEO_PART } from '../lib/article-video'
 import { Hono } from 'hono'
 import { html, raw } from 'hono/html'
 import type { Bindings } from '../lib/bindings'
@@ -124,6 +125,18 @@ textarea{min-height:120px;resize:vertical}
 .rte-editor figure.align-left{max-width:55%;float:left;margin-right:1.4rem}
 .rte-editor figure.align-right{max-width:55%;float:right;margin-left:1.4rem}
 .rte-editor img.uploading{opacity:.45;filter:grayscale(.5)}
+/* 본문 영상 */
+.rte-editor .art-video{max-width:520px;margin:1.4rem auto;cursor:pointer}
+.rte-editor .art-video.is-tall{max-width:260px}
+.rte-editor .art-video video,.rte-editor .art-video iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:8px;background:#14243E;pointer-events:none}
+.rte-editor .art-video.is-tall video,.rte-editor .art-video.is-tall iframe{aspect-ratio:9/16}
+.rte-editor .art-video figcaption:empty::before{content:'영상 설명을 입력하세요 (어떤 내용인지 한 문장)'}
+.art-video-wait{display:grid;place-content:center;justify-items:center;gap:.3rem;aspect-ratio:16/9;border-radius:8px;background:#14243E;color:#fff;font-size:.84rem}
+.is-tall .art-video-wait{aspect-ratio:9/16}
+.art-video-wait b{font-size:1.5rem}
+.rte-video-panel{padding:1rem 1.1rem;background:#FCFAF3;border-bottom:1px solid var(--line);font-size:.86rem;line-height:1.7}
+.rte-video-panel .rv-row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:.6rem}
+.rte-video-panel input[type=text]{flex:1 1 260px;width:auto;margin:0}
 .rte-editor:empty::before{content:attr(data-ph);color:#b8b09c}
 .rte-status{display:flex;gap:1.2rem;flex-wrap:wrap;padding:.55rem .9rem;background:#FAF8F2;border-top:1px solid var(--line);font-size:.78rem;color:#8A93A6}
 .rte-status b{color:#14243E}
@@ -503,6 +516,35 @@ admin.post('/upload', async (c) => {
   return c.json({ ok: true, url: `/api/images/${key}` })
 })
 
+// ---------- 칼럼 본문 영상 업로드 (조각으로 나눠 R2 멀티파트) ----------
+admin.post('/video/start', async (c) => {
+  const { size } = await c.req.json<{ size: number }>().catch(() => ({ size: 0 }))
+  if (!(size > 0) || size > VIDEO_MAX) return c.json({ ok: false, error: '200MB 이하 영상만 올릴 수 있습니다.' }, 400)
+  const key = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.mp4`
+  const up = await c.env.R2.createMultipartUpload(`videos/${key}`, { httpMetadata: { contentType: 'video/mp4' } })
+  return c.json({ ok: true, key, id: up.uploadId })
+})
+admin.post('/video/part', async (c) => {
+  const key = c.req.query('key') || '', id = c.req.query('id') || '', n = Number(c.req.query('n'))
+  if (!VIDEO_KEY_RE.test(key) || !id || !Number.isInteger(n) || n < 1 || n > VIDEO_MAX / VIDEO_PART) return c.json({ ok: false, error: '잘못된 요청입니다.' }, 400)
+  const body = await c.req.arrayBuffer()
+  if (!body.byteLength || body.byteLength > VIDEO_PART) return c.json({ ok: false, error: '조각 크기가 맞지 않습니다.' }, 400)
+  if (n === 1 && new TextDecoder().decode(body.slice(4, 8)) !== 'ftyp') return c.json({ ok: false, error: 'MP4 또는 MOV 영상만 올릴 수 있습니다.' }, 400)
+  const part = await c.env.R2.resumeMultipartUpload(`videos/${key}`, id).uploadPart(n, body)
+  return c.json({ ok: true, etag: part.etag })
+})
+admin.post('/video/finish', async (c) => {
+  const b = await c.req.json<{ key: string; id: string; parts: R2UploadedPart[] }>()
+  if (!VIDEO_KEY_RE.test(b.key || '') || !b.id || !Array.isArray(b.parts)) return c.json({ ok: false, error: '잘못된 요청입니다.' }, 400)
+  await c.env.R2.resumeMultipartUpload(`videos/${b.key}`, b.id).complete(b.parts)
+  return c.json({ ok: true, url: `/api/videos/${b.key}` })
+})
+admin.post('/video/abort', async (c) => {
+  const b = await c.req.json<{ key: string; id: string }>()
+  if (VIDEO_KEY_RE.test(b.key || '') && b.id) await c.env.R2.resumeMultipartUpload(`videos/${b.key}`, b.id).abort().catch(() => {})
+  return c.json({ ok: true })
+})
+
 // 업로드 위젯 스크립트 (폼 안에서 사용)
 const uploadScript = `
 <script>
@@ -584,7 +626,7 @@ document.addEventListener('DOMContentLoaded', function(){
   ED.addEventListener('drop', function(e){
     e.preventDefault(); ED.classList.remove('drag');
     var files = e.dataTransfer && e.dataTransfer.files;
-    if(files && files.length){ placeCaret(e); rteFiles(files); }
+    if(files && files.length){ placeCaret(e); rteFiles(files); for(var i=0;i<files.length;i++){ if(/^video\\//.test(files[i].type)){ document.getElementById('rteVideoPanel').style.display='none'; rteVideoToggle(); rteVideoFile(files[i]); break; } } }
   });
   // 붙여넣기 이미지
   ED.addEventListener('paste', function(e){
@@ -602,7 +644,8 @@ document.addEventListener('DOMContentLoaded', function(){
   ED.addEventListener('click', function(e){
     var fig = e.target.closest && e.target.closest('figure');
     document.querySelectorAll('.rte-editor figure.is-selected').forEach(function(f){ if(f!==fig){ f.classList.remove('is-selected'); var bar=f.querySelector('.img-bar'); if(bar) bar.remove(); } });
-    if(fig && e.target.tagName==='IMG'){ selectFigure(fig); }
+    if(fig && fig.classList.contains('art-video')){ if(e.target.tagName!=='FIGCAPTION') rteVideoSelect(fig); }
+    else if(fig && e.target.tagName==='IMG'){ selectFigure(fig); }
   });
 
   afterChange(); updateSeo();
@@ -781,6 +824,7 @@ function updateSeo(){
 // 저장 직전 — 에디터 HTML을 hidden 필드에 동기화
 function syncEditor(){
   if(srcMode){ rteToggleSource(); }
+  if(rteVideoBusy()){ alert('영상이 아직 올라가는 중입니다. 다 올라간 뒤 저장해 주세요.'); return false; }
   document.querySelectorAll('.rte-editor figure.is-selected').forEach(function(f){ f.classList.remove('is-selected'); var b=f.querySelector('.img-bar'); if(b) b.remove(); });
   var html=cleanHtml(ED.innerHTML);
   if(plain().length<10){ alert('본문 내용을 입력해 주세요.'); return false; }
@@ -999,8 +1043,16 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
           <button type="button" onclick="rteHr()" title="구분선"><i class="fas fa-minus"></i></button>
           <button type="button" onclick="document.getElementById('rteImgInput').click()" title="사진 삽입"><i class="fas fa-image"></i></button>
           <input type="file" id="rteImgInput" accept="image/*" multiple style="display:none" onchange="rteFiles(this.files);this.value=''">
+          <button type="button" id="rteVideoBtn" onmousedown="event.preventDefault()" onclick="rteVideoToggle()" title="영상 삽입" class="lbl" style="width:auto;gap:.35rem"><i class="fas fa-video"></i> 영상</button>
+          <input type="file" id="rteVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" style="display:none" onchange="rteVideoFile(this.files[0]);this.value=''">
           <span class="sep"></span>
           <button type="button" onclick="rteToggleSource()" id="srcBtn" title="HTML 소스 보기" class="lbl" style="width:auto"><i class="fas fa-code"></i> 소스</button>
+        </div>
+        <div class="rte-video-panel" id="rteVideoPanel" style="display:none">
+          <div class="rv-row"><button type="button" class="btn sm" onclick="document.getElementById('rteVideoInput').click()"><i class="fas fa-upload"></i> 영상 파일 올리기</button><span class="muted">MP4 · 200MB 이하 · 세로 영상은 세로로 나옵니다</span></div>
+          <div class="rv-row"><input type="text" id="rteVideoUrl" placeholder="또는 유튜브 주소 (쇼츠 포함)" onkeydown="if(event.key==='Enter'){event.preventDefault();rteVideoYoutube()}"><button type="button" class="btn sm ghost" onclick="rteVideoYoutube()">유튜브 넣기</button></div>
+          <div id="rteVideoNote" role="status" style="font-weight:600"></div>
+          <div class="muted">홈페이지 영상에도 의료광고 기준이 똑같이 적용됩니다. 유튜브에서 지적받은 장면과 표현은 빼고 올려 주세요.</div>
         </div>
         <div class="rte-editor" id="rteEditor" contenteditable="true" data-ph="여기에 본문을 작성하세요…">${initial}</div>
         <textarea id="rteSource" name="_rte_source" style="display:none;min-height:380px;font-family:monospace;font-size:.84rem;border:0;border-radius:0"></textarea>
@@ -1052,7 +1104,7 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
         </div>
       </div>
     </aside>
-  </form>${uploadScript}${rteScript}${slugScript}`
+  </form>${uploadScript}<script src="/static/js/rte-video.js?v=${__RTE_VIDEO_V__}"></script>${rteScript}${slugScript}`
 }
 
 admin.get('/columns/new', (c) => c.html(shell('칼럼 작성', `<h1>새 칼럼</h1>${columnForm()}`, '/admin/columns')))

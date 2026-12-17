@@ -1,6 +1,7 @@
 // ============================================================================
 // 공개 API — 예약 접수 / 조회수 집계 / 이미지 서빙
 // ============================================================================
+import { serveVideo } from '../lib/article-video'
 import { Hono } from 'hono'
 import type { Bindings } from '../lib/bindings'
 import { Store, newId } from '../lib/store'
@@ -134,6 +135,9 @@ api.get('/views/:type/:id', async (c) => {
     return c.json({ ok: true, views: 0 })
   }
 })
+
+// --- 칼럼 본문 영상 ---
+api.get('/videos/:key', serveVideo)
 
 // --- R2 이미지 서빙 ---
 api.get('/images/:key{.+}', async (c) => {
