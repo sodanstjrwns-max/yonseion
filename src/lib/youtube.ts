@@ -49,13 +49,15 @@ function isShort(title: string): boolean {
  * @param channelId  유튜브 채널 ID (UC...)
  * @param pinned     항상 상단 고정할 엄선 영상
  * @param max        최대 표시 개수
+ * @param hidden     홈페이지에 싣지 않을 영상 ID
  */
 export async function getMergedVideos(
   channelId: string,
-  pinned: VideoItem[],
+  pinned: readonly VideoItem[],
   max = 9,
+  hidden: readonly string[] = [],
 ): Promise<VideoItem[]> {
-  const seen = new Set<string>()
+  const seen = new Set<string>(hidden)
   const result: VideoItem[] = []
 
   // 1) 고정 영상 먼저

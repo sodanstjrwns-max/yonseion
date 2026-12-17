@@ -9,6 +9,7 @@ import { faqGroups } from '../data/faqs'
 import { getEntry } from '../data/encyclopedia'
 import { breadcrumbSchema, procedureSchema, speakableSchema, howToSchema, medicalWebPageSchema, itemListSchema, compareQaSchema } from '../lib/schema'
 import { autoLink } from '../lib/inlink'
+import { MEMBER_PHOTO_CSS, isMemberPhoto, memberPhotoLock } from '../lib/member-photos'
 import { treatmentReviewed } from '../lib/content-dates'
 
 // ---------- 진료 전체 목록 ----------
@@ -73,7 +74,7 @@ export function TreatmentsIndex() {
 }
 
 // ---------- 진료 상세 ----------
-export function TreatmentDetail(slug: string, relCols: { slug: string; title: string; excerpt?: string; createdAt?: string }[] = [], relCases: { slug: string; title: string; duration?: string }[] = []) {
+export function TreatmentDetail(slug: string, relCols: { slug: string; title: string; excerpt?: string; createdAt?: string }[] = [], relCases: { slug: string; title: string; duration?: string }[] = [], isMember = false) {
   const t = getTreatment(slug)
   if (!t) return null
   const crumb = [{ name: '홈', url: '/' }, { name: '진료안내', url: '/treatments' }, { name: t.name, url: '/treatments/' + t.slug }]
@@ -87,6 +88,8 @@ export function TreatmentDetail(slug: string, relCols: { slug: string; title: st
   ]
   // 백과사전 크로스링크 (존재하는 엔트리만)
   const reviewed = treatmentReviewed(t.slug)
+  // 치료 전후 사진은 회원 전용 (lib/member-photos.ts)
+  const caseLocked = !isMember && !!t.caseImages?.some((x) => isMemberPhoto(x.src))
   const letter = t.doctorLetter ? docs.find((d) => d!.greeting) : undefined
   const encRefs = (t.encyclopediaRefs || [])
     .map((s) => { const e = getEntry(s); return e ? { slug: s, term: e.term } : null })
@@ -173,13 +176,13 @@ export function TreatmentDetail(slug: string, relCols: { slug: string; title: st
         ${t.caseImages?.length ? raw(`
           <div class="tx-cases reveal" id="tx-cases" style="margin-top:2.8rem">
             <h2 style="margin-bottom:1.2rem"><i class="fas fa-images" style="color:var(--gold);margin-right:.5rem"></i>실제 진료 케이스</h2>
-            <div class="tx-case-grid">
+            ${caseLocked ? memberPhotoLock(`/treatments/${t.slug}`, { label: `${t.name} 치료 전후 사진 ${t.caseImages.length}장은 회원 전용입니다` }) : `<div class="tx-case-grid">
               ${t.caseImages.map((c) => `
                 <figure class="tx-case-card">
                   ${picture(c.src, 'alt="' + c.alt + '" loading="lazy"')}
                   <figcaption>${c.caption}</figcaption>
                 </figure>`).join('')}
-            </div>
+            </div>`}
             <p style="margin-top:1rem;font-size:.82rem;color:var(--muted)">※ 실제 치료 사례이며, 결과는 환자의 구강 상태에 따라 개인차가 있을 수 있습니다.</p>
           </div>`) : ''}
 
@@ -387,7 +390,7 @@ export function TreatmentDetail(slug: string, relCols: { slug: string; title: st
     .tx-sec-figure{ margin:1.6rem 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 8px 26px rgba(20,30,55,.06) }
     .tx-sec-figure img{ display:block;width:100%;height:auto }
     .tx-sec-figure figcaption{ padding:.9rem 1.2rem;font-size:.86rem;color:var(--ink-soft);border-top:1px solid var(--line);line-height:1.6 }
-    /* 실제 진료 케이스 갤러리 */
+    /* 실제 진료 케이스 갤러리 */${raw(caseLocked ? MEMBER_PHOTO_CSS : '')}
     .tx-case-grid{ display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem }
     .tx-case-card{ margin:0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 8px 26px rgba(20,30,55,.06) }
     .tx-case-card img{ display:block;width:100%;aspect-ratio:1/1;object-fit:cover;background:#000 }

@@ -89,11 +89,12 @@ export const clinic = {
   //   새 고정 영상 추가 시 이 배열에 { id, title } 한 줄만 추가하면 됩니다.
   youtubeChannelId: 'UCnqVSFz4muyJmVqkFTDsuIA',
   videosPinned: [
-    { id: '-HnfY4u6OpA', title: '60대 환자의 All-on-X 전체임플란트 치료 사례' },
     { id: '8Ac43tnDcas', title: '[연세온치과 방송출연] 디지털 풀아치의 모든 것 — 조영구의 트렌드 핫이슈 353회' },
     { id: 'NZCIN9k15cE', title: '[부산 전체임플란트] 만화로 쉽게 이해하는 디지털 풀아치 임플란트' },
-    { id: 'NhJ9OOEYkeY', title: '디지털 전체임플란트 연세온치과' },
   ],
+  // videosHidden: 홈페이지에 싣지 않는 영상. 유튜브에 남아 있어도 '병원 영상'에 자동으로 올라오지 않습니다.
+  //   (환자 후기·치료 전후 사진이 나오는 영상 — 2026-12-18)
+  videosHidden: ['-HnfY4u6OpA', 'NhJ9OOEYkeY'],
 
   // --- 브랜드 (차콜블랙 × 샴페인 골드 × 미색 페이퍼) ---
   brand: {

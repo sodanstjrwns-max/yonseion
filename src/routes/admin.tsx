@@ -1,6 +1,7 @@
 // ============================================================================
 // 관리자 — 로그인 / 대시보드 / 예약 관리 / 케이스·칼럼·공지 작성 / 이미지 업로드
 // ============================================================================
+import { LOCKED_PHOTO_IDS, MEMBER_PHOTO_PREFIX, isMemberPhotoKey } from '../lib/member-photos'
 import { VIDEO_KEY_RE, VIDEO_MAX, VIDEO_PART } from '../lib/article-video'
 import { Hono } from 'hono'
 import { html, raw } from 'hono/html'
@@ -102,11 +103,11 @@ textarea{min-height:120px;resize:vertical}
 /* ===== 리치 에디터 ===== */
 .rte-wrap{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
 .rte-toolbar{display:flex;flex-wrap:wrap;gap:.15rem;padding:.5rem .6rem;background:#F6F2E9;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
-.rte-toolbar button{width:34px;height:32px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;color:#3A4356;font-size:.92rem;display:inline-flex;align-items:center;justify-content:center;transition:.12s}
+.rte-toolbar button{width:31px;height:32px;border:1px solid transparent;background:none;border-radius:6px;cursor:pointer;color:#3A4356;font-size:.92rem;display:inline-flex;align-items:center;justify-content:center;transition:.12s}
 .rte-toolbar button:hover{background:#fff;border-color:var(--line)}
 .rte-toolbar button.on{background:#14243E;color:#fff}
-.rte-toolbar .sep{width:1px;height:22px;background:#D8D0BD;margin:0 .25rem;align-self:center}
-.rte-toolbar .lbl{font-size:.78rem;font-weight:600;width:auto;padding:0 .55rem;color:#5a6478}
+.rte-toolbar .sep{width:1px;height:22px;background:#D8D0BD;margin:0 .1rem;align-self:center}
+.rte-toolbar .lbl{font-size:.78rem;font-weight:600;width:auto;padding:0 .35rem;color:#5a6478}
 .rte-editor{min-height:380px;max-height:620px;overflow-y:auto;padding:1.4rem 1.6rem;font-size:1rem;line-height:1.8;color:#1f2937;outline:none}
 .rte-editor:focus{background:#fffdf8}
 .rte-editor.drag{outline:2px dashed #AE8A4C;outline-offset:-6px;background:#FCF7EA}
@@ -124,6 +125,8 @@ textarea{min-height:120px;resize:vertical}
 .rte-editor figure figcaption:empty::before{content:'사진 설명을 입력하세요 (선택)';color:#c3bca9}
 .rte-editor figure.align-left{max-width:55%;float:left;margin-right:1.4rem}
 .rte-editor figure.align-right{max-width:55%;float:right;margin-left:1.4rem}
+.rte-editor figure.is-ba::before{content:'\\f023  회원만 보임';font:600 .74rem/1 'Font Awesome 6 Free','Font Awesome 5 Free',sans-serif;position:absolute;left:.6rem;top:.6rem;z-index:1;padding:.4rem .6rem;border-radius:5px;background:#14243E;color:#fff;pointer-events:none}
+.rte-editor figure.is-ba.is-selected::before{display:none}
 .rte-editor img.uploading{opacity:.45;filter:grayscale(.5)}
 /* 본문 영상 */
 .rte-editor .art-video{max-width:520px;margin:1.4rem auto;cursor:pointer}
@@ -509,11 +512,28 @@ admin.post('/upload', async (c) => {
   if (file.size > 8 * 1024 * 1024) return c.json({ ok: false, error: '8MB 이하 이미지만 가능합니다.' }, 400)
   const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '')
   // 안모(얼굴) 사진은 face- 접두어 → /api/images 가 noimageindex 헤더를 붙임
-  const prefix = String(form.kind || '') === 'face' ? 'face-' : ''
+  // 치료 전후 사진은 ba- 접두어 → 로그인한 회원에게만 보임 (lib/member-photos.ts)
+  const kind = String(form.kind || '')
+  const prefix = kind === 'face' ? 'face-' : kind === 'ba' ? MEMBER_PHOTO_PREFIX : ''
   const key = `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`
   const store = new Store(c.env.R2)
   await store.putImage(`images/${key}`, await file.arrayBuffer(), file.type || 'image/jpeg')
   return c.json({ ok: true, url: `/api/images/${key}` })
+})
+
+// 이미 올린 사진을 회원 전용으로(또는 전체 공개로) — 이름을 바꾼 사본을 만들어 새 주소를 돌려준다
+admin.post('/photo-lock', async (c) => {
+  const f = await c.req.parseBody()
+  const key = String(f.url || '').match(/\/api\/images\/([\w.-]+)$/)?.[1]
+  const lock = String(f.lock || '') === '1'
+  if (!key) return c.json({ ok: false, error: '홈페이지에 올린 사진만 바꿀 수 있습니다.' }, 400)
+  if (isMemberPhotoKey(key) === lock) return c.json({ ok: true, url: `/api/images/${key}` })
+  const obj = await c.env.R2.get(`images/${key}`)
+  if (!obj) return c.json({ ok: false, error: '사진을 찾지 못했습니다.' }, 404)
+  const ext = key.split('.').pop()
+  const next = `${lock ? MEMBER_PHOTO_PREFIX : ''}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.${ext}`
+  await new Store(c.env.R2).putImage(`images/${next}`, await obj.arrayBuffer(), obj.httpMetadata?.contentType || 'image/jpeg')
+  return c.json({ ok: true, url: `/api/images/${next}` })
 })
 
 // ---------- 칼럼 본문 영상 업로드 (조각으로 나눠 R2 멀티파트) ----------
@@ -598,6 +618,10 @@ document.addEventListener('DOMContentLoaded', function () {
 const rteScript = `
 <script>
 var ED, SRC, srcMode=false;
+var BA_IDS=${JSON.stringify(LOCKED_PHOTO_IDS)};
+function isBa(src){ var m=String(src||'').match(/\\/api\\/images\\/([^?#]+)/); return !!m && (m[1].indexOf('${MEMBER_PHOTO_PREFIX}')===0 || BA_IDS.indexOf(m[1].replace(/\\.[a-z0-9]+$/i,''))>=0); }
+// 회원 전용 사진에 편집 화면에서만 보이는 자물쇠 표시
+function markBa(){ if(ED) ED.querySelectorAll('figure').forEach(function(f){ var im=f.querySelector('img'); f.classList.toggle('is-ba', !!im && isBa(im.getAttribute('src'))); }); }
 document.addEventListener('DOMContentLoaded', function(){
   ED = document.getElementById('rteEditor');
   SRC = document.getElementById('rteSource');
@@ -704,13 +728,13 @@ function rteLink(){ var url=prompt('링크 주소를 입력하세요 (예: /trea
 function rteHr(){ document.execCommand('insertHTML',false,'<hr>'); afterChange(); }
 
 // 이미지 업로드 후 삽입
-function rteFiles(files){
+function rteFiles(files, kind){
   for(var i=0;i<files.length;i++){ (function(f){
     if(!/^image\\//.test(f.type)) return;
     var id='up'+Date.now()+Math.floor(Math.random()*999);
     var figHtml='<figure contenteditable="false"><img id="'+id+'" class="uploading" src="" alt=""><figcaption contenteditable="true"></figcaption></figure><p><br></p>';
     document.execCommand('insertHTML',false,figHtml);
-    var fd=new FormData(); fd.append('file',f);
+    var fd=new FormData(); fd.append('file',f); if(kind) fd.append('kind',kind);
     fetch('/admin/upload',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
       var img=document.getElementById(id); if(!img) return;
       if(d.ok){ img.src=d.url; img.classList.remove('uploading'); }
@@ -728,12 +752,22 @@ function selectFigure(fig){
   bar.innerHTML='<button type="button" data-a="" title="기본(가운데)"><i class="fas fa-align-center"></i></button>'+
     '<button type="button" data-a="align-left" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>'+
     '<button type="button" data-a="align-right" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>'+
+    '<button type="button" data-ba title="치료 전후 사진 — 로그인한 회원만 보기"><i class="fas fa-lock"></i></button>'+
     '<button type="button" data-alt title="대체텍스트(alt) — SEO"><i class="fas fa-tag"></i></button>'+
     '<button type="button" data-del title="삭제"><i class="fas fa-trash"></i></button>';
   fig.appendChild(bar);
   bar.querySelectorAll('button[data-a]').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation();
     fig.classList.remove('align-left','align-right'); var a=b.getAttribute('data-a'); if(a) fig.classList.add(a);
     bar.querySelectorAll('button[data-a]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); afterChange(); }); });
+  var ba=bar.querySelector('[data-ba]'), im0=fig.querySelector('img'); ba.classList.toggle('on', isBa(im0.getAttribute('src')));
+  ba.addEventListener('click',function(e){ e.stopPropagation(); if(ba.disabled) return;
+    var lock=!isBa(im0.getAttribute('src'));
+    if(!lock && !confirm('이 사진을 로그인 없이 누구나 보게 할까요? 치료 전후가 함께 나오는 사진은 회원 전용으로 두세요.')) return;
+    ba.disabled=true; var fd=new FormData(); fd.append('url',im0.getAttribute('src')); fd.append('lock',lock?'1':'0');
+    fetch('/admin/photo-lock',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
+      ba.disabled=false; if(!d.ok){ alert(d.error||'바꾸지 못했습니다.'); return; }
+      im0.setAttribute('src',d.url); ba.classList.toggle('on',lock); afterChange();
+    }).catch(function(){ ba.disabled=false; alert('바꾸지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }); });
   bar.querySelector('[data-alt]').addEventListener('click',function(e){ e.stopPropagation();
     var img=fig.querySelector('img'); var v=prompt('이미지 대체텍스트(alt) — 검색엔진·접근성에 중요합니다:', img.getAttribute('alt')||''); if(v!==null){ img.setAttribute('alt',v); afterChange(); } });
   bar.querySelector('[data-del]').addEventListener('click',function(e){ e.stopPropagation(); if(confirm('이미지를 삭제할까요?')){ fig.remove(); afterChange(); } });
@@ -750,7 +784,7 @@ function rteToggleSource(){
 function cleanHtml(h){
   var tmp=document.createElement('div'); tmp.innerHTML=h;
   tmp.querySelectorAll('.img-bar').forEach(function(n){n.remove();});
-  tmp.querySelectorAll('figure').forEach(function(f){ f.classList.remove('is-selected'); f.removeAttribute('contenteditable'); });
+  tmp.querySelectorAll('figure').forEach(function(f){ f.classList.remove('is-selected','is-ba'); if(!f.getAttribute('class')) f.removeAttribute('class'); f.removeAttribute('contenteditable'); });
   tmp.querySelectorAll('figcaption').forEach(function(f){ f.removeAttribute('contenteditable'); if(!f.textContent.trim()) f.remove(); });
   tmp.querySelectorAll('img').forEach(function(im){ im.classList.remove('uploading'); im.removeAttribute('id'); im.setAttribute('loading','lazy'); });
   tmp.querySelectorAll('[style=""]').forEach(function(n){n.removeAttribute('style');});
@@ -760,6 +794,7 @@ function cleanHtml(h){
 // 통계·SEO 갱신
 function plain(){ return (ED.textContent||'').replace(/\\s+/g,' ').trim(); }
 function afterChange(){
+  markBa();
   var t=plain(); var chars=t.length; var words=t?t.split(/\\s+/).length:0; var imgs=ED.querySelectorAll('img').length;
   document.getElementById('st-chars').textContent=chars;
   document.getElementById('st-words').textContent=words;
@@ -881,18 +916,18 @@ function caseForm(cs?: CaseItem, opts: { error?: string; origSlug?: string } = {
     <textarea name="description" required placeholder="내원 계기 → 진단 → 치료 과정 → 결과를 환자의 언어로.">${cs?.description || ''}</textarea>
     <div class="row2">
       <div>${imgField('intraBefore', '구내 사진 — 치료 전', cs?.images?.intraBefore)}</div>
-      <div>${imgField('intraAfter', '구내 사진 — 치료 후', cs?.images?.intraAfter)}</div>
+      <div>${imgField('intraAfter', '구내 사진 — 치료 후', cs?.images?.intraAfter, 'ba')}</div>
     </div>
     <div class="row2">
       <div>${imgField('panoBefore', '파노라마 — 치료 전', cs?.images?.panoBefore)}</div>
-      <div>${imgField('panoAfter', '파노라마 — 치료 후', cs?.images?.panoAfter)}</div>
+      <div>${imgField('panoAfter', '파노라마 — 치료 후', cs?.images?.panoAfter, 'ba')}</div>
     </div>
     <fieldset id="face-slot" style="border:1px solid #E6DFD2;border-radius:6px;padding:.4rem 1rem 1rem;margin:1rem 0 0">
       <legend style="font-size:.85rem;padding:0 .4rem;color:#8A6A2F"><i class="far fa-face-smile"></i> 안모(얼굴) 사진 <small class="muted">— 선택</small></legend>
       <p class="muted" style="font-size:.8rem;margin:.2rem 0 .4rem;line-height:1.6">환자분께 <b>얼굴 사진 게시 동의</b>를 받은 경우에만 올려 주세요. 치료 후 사진은 구내·파노라마와 같이 <b>회원 로그인 후에만</b> 보이고, 목록 썸네일·SNS 공유 이미지·검색 결과 이미지에는 쓰이지 않습니다.</p>
       <div class="row2">
         <div>${imgField('faceBefore', '안모 — 치료 전', cs?.images?.faceBefore, 'face')}</div>
-        <div>${imgField('faceAfter', '안모 — 치료 후', cs?.images?.faceAfter, 'face')}</div>
+        <div>${imgField('faceAfter', '안모 — 치료 후', cs?.images?.faceAfter, 'ba')}</div>
       </div>
       <label><input type="checkbox" name="faceConsent" style="width:auto;margin-right:.5rem" ${hasFace ? 'checked' : ''}>환자분의 안모(얼굴) 사진 게시 동의를 받았습니다 (안모 사진을 올릴 때 필수)</label>
     </fieldset>
@@ -1042,6 +1077,8 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
           <button type="button" onclick="rteLink()" title="링크"><i class="fas fa-link"></i></button>
           <button type="button" onclick="rteHr()" title="구분선"><i class="fas fa-minus"></i></button>
           <button type="button" onclick="document.getElementById('rteImgInput').click()" title="사진 삽입"><i class="fas fa-image"></i></button>
+          <button type="button" onclick="document.getElementById('rteBaInput').click()" title="치료 전후 사진 — 로그인한 회원만 보입니다" class="lbl" style="width:auto;gap:.35rem"><i class="fas fa-lock"></i> 전후 사진</button>
+          <input type="file" id="rteBaInput" accept="image/*" multiple style="display:none" onchange="rteFiles(this.files,'${MEMBER_PHOTO_PREFIX.slice(0, -1)}');this.value=''">
           <input type="file" id="rteImgInput" accept="image/*" multiple style="display:none" onchange="rteFiles(this.files);this.value=''">
           <button type="button" id="rteVideoBtn" onmousedown="event.preventDefault()" onclick="rteVideoToggle()" title="영상 삽입" class="lbl" style="width:auto;gap:.35rem"><i class="fas fa-video"></i> 영상</button>
           <input type="file" id="rteVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" style="display:none" onchange="rteVideoFile(this.files[0]);this.value=''">
@@ -1073,7 +1110,8 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
       </div>
       <label>대표 이미지 (썸네일·OG)</label>
       <input type="text" id="thumbnail" name="thumbnail" value="${esc(col?.thumbnail || '')}" placeholder="/api/images/..." oninput="updateSeo()">
-      <input type="file" accept="image/*" onchange="upload(this,'thumbnail')" style="margin-top:.3rem"><small class="muted"></small>
+      <input type="file" accept="image/*" onchange="upload(this,'thumbnail',document.getElementById('thumbBa').checked?'ba':'')" style="margin-top:.3rem"><small class="muted"></small>
+      <label style="font-weight:400;line-height:1.6"><input type="checkbox" id="thumbBa" style="width:auto;margin-right:.5rem">치료 전후 사진입니다 — 올리기 전에 체크하면 로그인한 회원에게만 보이고, 목록과 공유 화면에는 병원 사진이 대신 나옵니다</label>
     </div>
 
     <div class="panel">

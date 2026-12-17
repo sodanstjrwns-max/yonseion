@@ -14,6 +14,7 @@ import { getMergedVideos } from '../lib/youtube'
 import { ARTICLE_VIDEO_CSS, hasArticleVideo, videoSchemas } from '../lib/article-video'
 import { isThinNotice, NOINDEX_FOLLOW } from '../lib/thin-content'
 import { columnThumbLite } from '../lib/column-og'
+import { MEMBER_PHOTO_CSS, hasMemberPhoto, isMemberPhoto, lockMemberPhotos, memberPhotoLock } from '../lib/member-photos'
 
 const fmt = (iso: string) => (iso || '').slice(0, 10).replace(/-/g, '.')
 const BASE = clinic.domain
@@ -184,8 +185,8 @@ export function CaseDetailPage(cs: CaseItem, isMember = false, siblings: CaseIte
         <i class="fas fa-lock" style="font-size:1.6rem;color:var(--gold-light);margin-bottom:.8rem;display:block"></i>
         <p style="font-weight:600;margin-bottom:.3rem">${label} 치료 후 사진은 회원 전용입니다</p>
         <p style="font-size:.82rem;opacity:.75;margin-bottom:1.1rem">로그인하면 전체 전후 비교를 보실 수 있습니다</p>
-        <a href="/login?back=/cases/${cs.slug}" class="btn-primary" style="font-size:.85rem;padding:.6rem 1.3rem">로그인</a>
-        <a href="/signup?back=/cases/${cs.slug}" style="display:inline-block;margin-left:.6rem;color:var(--gold-light);font-size:.85rem;text-decoration:underline">회원가입</a>
+        <a href="/login?back=${encodeURIComponent('/cases/' + cs.slug)}" class="btn-primary" style="font-size:.85rem;padding:.6rem 1.3rem">로그인</a>
+        <a href="/signup?back=${encodeURIComponent('/cases/' + cs.slug)}" style="display:inline-block;margin-left:.6rem;color:var(--gold-light);font-size:.85rem;text-decoration:underline">회원가입</a>
       </div>
     </div>`
 
@@ -427,10 +428,18 @@ export function fixBareHrefs(h: string): string {
   return (h || '').replace(BARE_HREF_RE, '$1$2https://$3$2')
 }
 
-export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: CaseItem[] = []) {
+export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: CaseItem[] = [], isMember = false) {
   // 대행사 투입 글·원장 미지정 글은 병원 발행 — 원장 저자·감수 표시 없음 (lib/authorship.ts)
   const doc = columnDoctor(col)
-  const lite = columnThumbLite(col.thumbnail) // 대표 이미지 경량본 (og·Article.image·본문 첫 사진)
+  const lite = columnThumbLite(col.thumbnail) // 공개용 대표 이미지 (og·Article.image·본문 첫 사진)
+  // 치료 전후 사진은 회원 전용 — 비회원 본문에는 자물쇠 안내만 (lib/member-photos.ts)
+  const thumbLocked = isMemberPhoto(col.thumbnail)
+  const bodyLocked = hasMemberPhoto(col.contentHtml)
+  const path = `/column/${col.slug}`
+  const topImage = !col.thumbnail ? ''
+    : thumbLocked && !isMember ? (bodyLocked ? '' : `<div style="margin-bottom:2.5rem">${memberPhotoLock(path)}</div>`)
+      : thumbLocked ? `<img src="${col.thumbnail}" alt="${escA(col.metaTitle || col.title)}" style="width:100%;height:auto;border-radius:4px;margin-bottom:2.5rem" fetchpriority="high" decoding="async">`
+        : `<img src="${lite?.src || col.thumbnail}" alt="${escA(col.metaTitle || col.title)}"${lite ? ` width="${lite.w}" height="${lite.h}"` : ''} style="width:100%;height:auto;border-radius:4px;margin-bottom:2.5rem" fetchpriority="high" decoding="async">`
   const related = (col.relatedTreatments || []).map((s) => getTreatment(s)).filter(Boolean)
   const mainTx = related[0]
   const crumb = [{ name: '홈', url: '/' }, { name: '원장 칼럼', url: '/column' }, ...(mainTx ? [{ name: mainTx.name, url: `/column?treatment=${mainTx.slug}` }] : []), { name: col.title, url: `/column/${col.slug}` }]
@@ -454,8 +463,8 @@ export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: 
       <div class="detail-grid">
         <article class="prose" data-reveal>
           ${raw(summary ? `<div class="answer-box"><p class="answer-label">KEY ANSWER · 핵심 답변</p><p class="answer-summary">${escA(summary)}</p></div>` : '')}
-          ${raw(col.thumbnail ? `<img src="${lite?.src || col.thumbnail}" alt="${escA(col.metaTitle || col.title)}"${lite ? ` width="${lite.w}" height="${lite.h}"` : ''} style="width:100%;height:auto;border-radius:4px;margin-bottom:2.5rem" fetchpriority="high" decoding="async">` : '')}
-          ${raw(autoLink(anchoredHtml, 10))}
+          ${raw(topImage)}
+          ${raw(isMember ? autoLink(anchoredHtml, 10) : lockMemberPhotos(autoLink(anchoredHtml, 10), path))}
           ${raw(htmlHasHubLink(col.contentHtml) ? '' : columnHubLine(col.slug))}
           ${raw(doc ? `
           <div style="border-top:1px solid var(--line);margin-top:3.5rem;padding-top:2rem">
@@ -502,12 +511,11 @@ export function ColumnDetailPage(col: Column, relCols: Column[] = [], relCases: 
     .toc-box .toc-sub{padding-left:.9rem;font-size:.8rem;color:var(--ink-soft,#6b7280);position:relative}
     .toc-box .toc-sub::before{content:'ㄴ';position:absolute;left:0;color:var(--line,#d8dce3);font-size:.72rem}
     html{scroll-behavior:smooth}
-    .prose h2,.prose h3{scroll-margin-top:90px}${raw(hasArticleVideo(col.contentHtml) ? ARTICLE_VIDEO_CSS : '')}
+    .prose h2,.prose h3{scroll-margin-top:90px}${raw(hasArticleVideo(col.contentHtml) ? ARTICLE_VIDEO_CSS : '')}${raw((thumbLocked || bodyLocked) && !isMember ? MEMBER_PHOTO_CSS : '')}
   </style>
   <script>fetch('/api/views/column/${col.id}',{method:'POST'}).catch(function(){});</script>
   ${raw(LIST_CSS)}
   `
-  const path = `/column/${col.slug}`
   const url = BASE + path
   const desc = col.metaDescription || clipSentences(flatText(col.excerpt) || summary, 160, 60)
   const authorId = doc ? BASE + '/doctors/' + doc.slug + '#person' : undefined
@@ -639,7 +647,7 @@ export function NoticeDetailPage(n: Notice) {
 export async function VideoPage() {
   const crumb = [{ name: '홈', url: '/' }, { name: '병원 영상', url: '/video' }]
   // 고정 영상 + 유튜브 RSS 자동 영상(쇼츠 제외) 병합. RSS 실패 시 고정 영상만 표시.
-  const videos = await getMergedVideos(clinic.youtubeChannelId, clinic.videosPinned ?? [], 9)
+  const videos = await getMergedVideos(clinic.youtubeChannelId, clinic.videosPinned ?? [], 9, clinic.videosHidden ?? [])
   const hasVideos = videos.length > 0
   const watchUrl = (id: string) => `https://www.youtube.com/watch?v=${id}`
   // 유튜브 썸네일 자동 생성 (maxresdefault 우선, 실패 시 hqdefault로 fallback)

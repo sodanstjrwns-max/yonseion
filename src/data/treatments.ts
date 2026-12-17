@@ -312,16 +312,6 @@ export const treatments: Treatment[] = [
         title: '디지털 풀아치(All-on-X) — 치료 원리와 과정',
         caption: '다수의 치아를 상실한 경우에도 4~6개의 임플란트로 전체 구강 기능을 회복하는 \u2018디지털 풀아치\u2019 치료법을, 김경희 대표원장이 직접 자세히 설명합니다.',
       },
-      {
-        id: '-HnfY4u6OpA',
-        title: 'All-on-X 환자 후기 — 안모 개선까지',
-        caption: '심한 치주염과 치아 흔들림으로 고생하시던 환자분의 디지털 풀아치 임플란트 치료 후기와, 원장님의 상세한 시술 설명입니다.',
-      },
-      {
-        id: 'NhJ9OOEYkeY',
-        title: 'All-on-4 증례와 디지털 진료 전문성',
-        caption: '디지털 치과 치료 연구에 앞장서는 연세온치과 김경희 원장의 All-on-4 전체 임플란트 증례와 전문성을 확인해 보세요.',
-      },
     ],
     faqRef: 'implant',
   },
@@ -413,9 +403,9 @@ export const treatments: Treatment[] = [
       { label: '접착 원칙', value: 'IDS 적용', note: '즉시 상아질 봉쇄' },
     ],
     caseImages: [
-      { src: '/static/img/cases/adhesive-onlay.jpg', alt: '연세온치과 접착수복 실제 케이스 — 러버댐 방습 하 온레이로 손상 부위만 최소 삭제로 정밀 수복한 Before/After 및 방사선 사진', caption: '온레이 예시 — 러버댐 방습 하 최소 삭제 정밀 수복 (Before/After·방사선)' },
-      { src: '/static/img/cases/adhesive-overlay.jpg', alt: '연세온치과 접착수복 실제 케이스 — 어금니 교두까지 덮는 오버레이로 자연치 형태를 보존 수복한 Before/After', caption: '오버레이 예시 — 교두까지 덮는 보존 수복 (Before/After)' },
-      { src: '/static/img/cases/adhesive-resin.jpg', alt: '연세온치과 접착수복 실제 케이스 — 러버댐 방습 하 다수 구치부를 직접 레진으로 자연 색조 수복한 Before/After', caption: '레진수복 예시 — 러버댐 방습 하 자연 색조 직접 수복 (Before/After)' },
+      { src: '/api/images/ba-tx-adhesive-onlay.webp', alt: '연세온치과 접착수복 실제 케이스 — 러버댐 방습 하 온레이로 손상 부위만 최소 삭제로 정밀 수복한 Before/After 및 방사선 사진', caption: '온레이 예시 — 러버댐 방습 하 최소 삭제 정밀 수복 (Before/After·방사선)' },
+      { src: '/api/images/ba-tx-adhesive-overlay.webp', alt: '연세온치과 접착수복 실제 케이스 — 어금니 교두까지 덮는 오버레이로 자연치 형태를 보존 수복한 Before/After', caption: '오버레이 예시 — 교두까지 덮는 보존 수복 (Before/After)' },
+      { src: '/api/images/ba-tx-adhesive-resin.webp', alt: '연세온치과 접착수복 실제 케이스 — 러버댐 방습 하 다수 구치부를 직접 레진으로 자연 색조 수복한 Before/After', caption: '레진수복 예시 — 러버댐 방습 하 자연 색조 직접 수복 (Before/After)' },
     ],
     encyclopediaRefs: ['composite-resin', 'onlay-overlay', 'inlay-onlay', 'rubber-dam', 'ids', 'biomimetic-dentistry', 'dental-caries', 'root-canal'],
     faqs: [

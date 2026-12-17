@@ -90,6 +90,18 @@ export async function getSession(c: Context, secret: string, role: 'admin' | 'me
   return await verifySession(token, secret)
 }
 
+/** 회원 전용 사진을 봐도 되는 요청인지 — 로그인한 회원, 또는 관리자(올린 글 확인용) */
+export async function canSeeMemberPhotos(c: Context, env: Parameters<typeof sessionSecret>[0]): Promise<boolean> {
+  const secret = sessionSecret(env)
+  return !!(await getSession(c, secret, 'member')) || (await getSession(c, secret, 'admin'))?.role === 'admin'
+}
+
+/** 로그인 뒤 돌아갈 주소 — 우리 사이트 안의 경로만 (//다른사이트·따옴표 끼워 넣기 차단) */
+export function safeBack(v: unknown): string {
+  const s = String(v || '')
+  return /^\/(?![/\\])[^\s"'<>`\\]*$/.test(s) ? s : '/'
+}
+
 export function clearSession(c: Context, role: 'admin' | 'member' = 'member') {
   deleteCookie(c, role === 'admin' ? ADMIN_COOKIE : MEMBER_COOKIE, { path: '/' })
 }

@@ -37,7 +37,7 @@ import { ONCHEONJANG_CARDS, cardOg, HUB_OG } from './lib/area-cards'
 import { api } from './routes/api'
 import { admin } from './routes/admin'
 import { member } from './routes/member'
-import { getSession, sessionSecret } from './lib/auth'
+import { canSeeMemberPhotos } from './lib/auth'
 import { googleHide, isGoogleCrawler, isGoogleHiddenPath } from './lib/google-hide'
 import { installGoogleSitemap } from './lib/google-sitemap'
 
@@ -109,7 +109,9 @@ app.get('/treatments/:slug', async (c) => {
     relCols = cols.filter((x) => (x.relatedTreatments || []).includes(slug)).sort(newestFirst).slice(0, 4)
     relCases = cases.filter((x) => x.treatmentSlug === slug).sort(newestFirst).slice(0, 3)
   } catch { /* noop */ }
-  const page = TreatmentDetail(slug, relCols, relCases)
+  const isMember = await canSeeMemberPhotos(c, c.env)
+  if (isMember) c.header('Cache-Control', 'private, no-store')
+  const page = TreatmentDetail(slug, relCols, relCases, isMember)
   return page ? c.html(page) : c.notFound()
 })
 
@@ -178,7 +180,8 @@ app.get('/cases/:slug', async (c) => {
   const cs = await store.getJSON<CaseItem>(`cases/${hit.id}.json`)
   if (!cs || !cs.published) return c.notFound()
   // 애프터 사진은 회원 전용 (의료광고 가이드라인 + 회원 전환 퍼널)
-  const sess = await getSession(c, sessionSecret(c.env), 'member')
+  const isMember = await canSeeMemberPhotos(c, c.env)
+  if (isMember) c.header('Cache-Control', 'private, no-store')
   // 같은 진료 다른 케이스 3건 + 관련 칼럼 3편 (실패해도 페이지는 동작)
   let siblings: CaseItem[] = []
   let relCols: Column[] = []
@@ -187,7 +190,7 @@ app.get('/cases/:slug', async (c) => {
     siblings = cases.filter((x) => x.id !== cs.id && x.treatmentSlug === cs.treatmentSlug).sort(newestFirst).slice(0, 3)
     relCols = cols.filter((x) => (x.relatedTreatments || []).includes(cs.treatmentSlug)).sort(newestFirst).slice(0, 3)
   } catch { /* noop */ }
-  return c.html(CaseDetailPage(cs, !!sess, siblings, relCols))
+  return c.html(CaseDetailPage(cs, isMember, siblings, relCols))
 })
 
 app.get('/column', async (c) => {
@@ -213,7 +216,9 @@ app.get('/column/:slug', async (c) => {
     relCols = [...others.filter((x) => (x.relatedTreatments || []).some((t) => txs.includes(t))), ...others].filter((x, i, arr) => arr.indexOf(x) === i).slice(0, 3)
     relCases = cases.filter((x) => txs.includes(x.treatmentSlug)).sort(newestFirst).slice(0, 3)
   } catch { /* noop */ }
-  return c.html(ColumnDetailPage(col, relCols, relCases))
+  const isMember = await canSeeMemberPhotos(c, c.env)
+  if (isMember) c.header('Cache-Control', 'private, no-store')
+  return c.html(ColumnDetailPage(col, relCols, relCases, isMember))
 })
 
 // --- 공지 (R2 동적) ---

@@ -8,7 +8,7 @@ import type { Bindings } from '../lib/bindings'
 import { Store } from '../lib/store'
 import {
   getSession, setSessionCookie, clearSession, sessionSecret,
-  hashPassword, verifyPassword,
+  hashPassword, verifyPassword, safeBack,
 } from '../lib/auth'
 import type { User } from '../data/types'
 import { Layout } from '../components/layout'
@@ -53,10 +53,13 @@ const fieldCss = `style="margin-bottom:1.1rem"`
 const inputCss = `style="width:100%;padding:.85rem 1rem;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff;color:var(--ink)"`
 const labelCss = `style="display:block;font-size:.82rem;font-weight:600;letter-spacing:.02em;margin-bottom:.4rem;color:var(--ink)"`
 
+const backQs = (back: string) => (back === '/' ? '' : `?back=${encodeURIComponent(back)}`)
+
 // ---------- 회원가입 ----------
-function signupForm(v: Record<string, string> = {}) {
+function signupForm(v: Record<string, string> = {}, back = '/') {
   return `
   <form method="POST" action="/signup" class="auth-form" style="background:#fff;border:1px solid var(--line);border-radius:6px;padding:2.2rem">
+    <input type="hidden" name="back" value="${back}">
     <div ${fieldCss}><label ${labelCss} for="su-name">이름 *</label>
       <input ${inputCss} id="su-name" name="name" required maxlength="30" value="${v.name || ''}" autocomplete="name"></div>
     <div ${fieldCss}><label ${labelCss} for="su-email">이메일 *</label>
@@ -81,17 +84,18 @@ function signupForm(v: Record<string, string> = {}) {
     </div>
 
     <button class="btn-primary" style="width:100%;justify-content:center">회원가입 <i class="fas fa-arrow-right"></i></button>
-    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">이미 회원이신가요? <a href="/login" style="color:var(--gold-2);text-decoration:underline">로그인</a></p>
+    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">이미 회원이신가요? <a href="/login${backQs(back)}" style="color:var(--gold-2);text-decoration:underline">로그인</a></p>
   </form>`
 }
 
 member.get('/signup', async (c) => {
   const sess = await getSession(c, sessionSecret(c.env), 'member')
-  if (sess) return c.redirect('/')
+  const back = safeBack(c.req.query('back'))
+  if (sess) return c.redirect(back)
   return c.html(authShell({
     title: '회원가입', eyebrow: 'Membership', path: '/signup',
     lead: '회원이 되시면 치료 전후 사진 등 회원 전용 콘텐츠를 열람하실 수 있습니다.',
-    formHtml: signupForm(),
+    formHtml: signupForm({}, back),
     error: c.req.query('error') || undefined,
   }))
 })
@@ -104,11 +108,12 @@ member.post('/signup', async (c) => {
   const password = String(f.password || '')
   const agreePrivacy = !!f.agreePrivacy
   const agreeMarketing = !!f.agreeMarketing
+  const back = safeBack(f.back || c.req.query('back'))
 
   const fail = (msg: string) => c.html(authShell({
     title: '회원가입', eyebrow: 'Membership', path: '/signup',
     lead: '회원이 되시면 치료 전후 사진 등 회원 전용 콘텐츠를 열람하실 수 있습니다.',
-    formHtml: signupForm({ name, email, phone }), error: msg,
+    formHtml: signupForm({ name, email, phone }, back), error: msg,
   }), 400)
 
   if (!name || !email || !phone || !password) return fail('모든 필수 항목을 입력해 주세요.')
@@ -134,8 +139,7 @@ member.post('/signup', async (c) => {
   await store.setIndex('users', idx.slice(0, 5000))
 
   await setSessionCookie(c, { sub: email, role: 'member', name, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30 }, sessionSecret(c.env))
-  const back = String(f.back || c.req.query('back') || '/')
-  return c.redirect(back.startsWith('/') ? back : '/')
+  return c.redirect(back)
 })
 
 // ---------- 로그인 ----------
@@ -148,18 +152,18 @@ function loginForm(back = '/') {
     <div ${fieldCss}><label ${labelCss} for="li-pw">비밀번호</label>
       <input ${inputCss} id="li-pw" name="password" type="password" required autocomplete="current-password"></div>
     <button class="btn-primary" style="width:100%;justify-content:center;margin-top:.6rem">로그인 <i class="fas fa-arrow-right"></i></button>
-    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">아직 회원이 아니신가요? <a href="/signup" style="color:var(--gold-2);text-decoration:underline">회원가입</a></p>
+    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">아직 회원이 아니신가요? <a href="/signup${backQs(back)}" style="color:var(--gold-2);text-decoration:underline">회원가입</a></p>
   </form>`
 }
 
 member.get('/login', async (c) => {
   const sess = await getSession(c, sessionSecret(c.env), 'member')
-  if (sess) return c.redirect('/')
-  const back = c.req.query('back') || '/'
+  const back = safeBack(c.req.query('back'))
+  if (sess) return c.redirect(back)
   return c.html(authShell({
     title: '로그인', eyebrow: 'Membership', path: '/login',
     lead: '회원 전용 콘텐츠 열람을 위해 로그인해 주세요.',
-    formHtml: loginForm(back.startsWith('/') ? back : '/'),
+    formHtml: loginForm(back),
     notice: c.req.query('joined') ? '가입이 완료되었습니다. 로그인해 주세요.' : undefined,
   }))
 })
@@ -168,7 +172,7 @@ member.post('/login', async (c) => {
   const f = await c.req.parseBody()
   const email = String(f.email || '').trim().toLowerCase()
   const password = String(f.password || '')
-  const back = String(f.back || '/')
+  const back = safeBack(f.back)
 
   const store = new Store(c.env.R2)
   const user = await store.getJSON<User>(`users/${encodeURIComponent(email)}.json`)
@@ -177,17 +181,16 @@ member.post('/login', async (c) => {
     return c.html(authShell({
       title: '로그인', eyebrow: 'Membership', path: '/login',
       lead: '회원 전용 콘텐츠 열람을 위해 로그인해 주세요.',
-      formHtml: loginForm(back.startsWith('/') ? back : '/'),
+      formHtml: loginForm(back),
       error: '이메일 또는 비밀번호가 올바르지 않습니다.',
     }), 401)
   }
   await setSessionCookie(c, { sub: email, role: 'member', name: user!.name, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 30 }, sessionSecret(c.env))
-  return c.redirect(back.startsWith('/') ? back : '/')
+  return c.redirect(back)
 })
 
 // ---------- 로그아웃 ----------
 member.get('/logout', (c) => {
   clearSession(c, 'member')
-  const back = c.req.query('back') || '/'
-  return c.redirect(back.startsWith('/') ? back : '/')
+  return c.redirect(safeBack(c.req.query('back')))
 })

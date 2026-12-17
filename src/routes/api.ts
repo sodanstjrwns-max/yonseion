@@ -5,7 +5,8 @@ import { serveVideo } from '../lib/article-video'
 import { Hono } from 'hono'
 import type { Bindings } from '../lib/bindings'
 import { Store, newId } from '../lib/store'
-import { isBot } from '../lib/auth'
+import { canSeeMemberPhotos, isBot } from '../lib/auth'
+import { isMemberPhotoKey } from '../lib/member-photos'
 import type { Reservation, Notice } from '../data/types'
 import { STATS_KEY, MASTER_KEY } from './stats'
 import { POPUP_MAX, sortedActivePopups } from '../lib/popups'
@@ -142,12 +143,18 @@ api.get('/videos/:key', serveVideo)
 // --- R2 이미지 서빙 ---
 api.get('/images/:key{.+}', async (c) => {
   const key = c.req.param('key')
+  // 치료 전후 사진은 회원 전용 — 주소를 직접 열어도 로그인 없이는 안 보인다 (lib/member-photos.ts)
+  const memberOnly = isMemberPhotoKey(key)
+  if (memberOnly && !(await canSeeMemberPhotos(c, c.env))) {
+    return c.text('회원 전용 사진입니다. 로그인하시면 보실 수 있습니다.', 403, { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, noimageindex' })
+  }
   const obj = await c.env.R2.get(`images/${key}`)
   if (!obj) return c.notFound()
   const headers: Record<string, string> = {
     'Content-Type': obj.httpMetadata?.contentType || 'image/jpeg',
-    'Cache-Control': 'public, max-age=86400',
+    'Cache-Control': memberOnly ? 'private, no-store' : 'public, max-age=86400',
   }
+  if (memberOnly) headers['X-Robots-Tag'] = 'noindex, noimageindex'
   // 안모(얼굴) 사례 사진 — 이미지 검색 색인 제외
   if (key.startsWith('face-')) headers['X-Robots-Tag'] = 'noindex, noimageindex'
   return new Response(obj.body, { headers })
