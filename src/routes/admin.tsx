@@ -752,22 +752,12 @@ function selectFigure(fig){
   bar.innerHTML='<button type="button" data-a="" title="기본(가운데)"><i class="fas fa-align-center"></i></button>'+
     '<button type="button" data-a="align-left" title="왼쪽 정렬"><i class="fas fa-align-left"></i></button>'+
     '<button type="button" data-a="align-right" title="오른쪽 정렬"><i class="fas fa-align-right"></i></button>'+
-    '<button type="button" data-ba title="치료 전후 사진 — 로그인한 회원만 보기"><i class="fas fa-lock"></i></button>'+
     '<button type="button" data-alt title="대체텍스트(alt) — SEO"><i class="fas fa-tag"></i></button>'+
     '<button type="button" data-del title="삭제"><i class="fas fa-trash"></i></button>';
   fig.appendChild(bar);
   bar.querySelectorAll('button[data-a]').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation();
     fig.classList.remove('align-left','align-right'); var a=b.getAttribute('data-a'); if(a) fig.classList.add(a);
     bar.querySelectorAll('button[data-a]').forEach(function(x){x.classList.remove('on');}); b.classList.add('on'); afterChange(); }); });
-  var ba=bar.querySelector('[data-ba]'), im0=fig.querySelector('img'); ba.classList.toggle('on', isBa(im0.getAttribute('src')));
-  ba.addEventListener('click',function(e){ e.stopPropagation(); if(ba.disabled) return;
-    var lock=!isBa(im0.getAttribute('src'));
-    if(!lock && !confirm('이 사진을 로그인 없이 누구나 보게 할까요? 치료 전후가 함께 나오는 사진은 회원 전용으로 두세요.')) return;
-    ba.disabled=true; var fd=new FormData(); fd.append('url',im0.getAttribute('src')); fd.append('lock',lock?'1':'0');
-    fetch('/admin/photo-lock',{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(d){
-      ba.disabled=false; if(!d.ok){ alert(d.error||'바꾸지 못했습니다.'); return; }
-      im0.setAttribute('src',d.url); ba.classList.toggle('on',lock); afterChange();
-    }).catch(function(){ ba.disabled=false; alert('바꾸지 못했습니다. 잠시 뒤 다시 눌러 주세요.'); }); });
   bar.querySelector('[data-alt]').addEventListener('click',function(e){ e.stopPropagation();
     var img=fig.querySelector('img'); var v=prompt('이미지 대체텍스트(alt) — 검색엔진·접근성에 중요합니다:', img.getAttribute('alt')||''); if(v!==null){ img.setAttribute('alt',v); afterChange(); } });
   bar.querySelector('[data-del]').addEventListener('click',function(e){ e.stopPropagation(); if(confirm('이미지를 삭제할까요?')){ fig.remove(); afterChange(); } });
@@ -1077,8 +1067,6 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
           <button type="button" onclick="rteLink()" title="링크"><i class="fas fa-link"></i></button>
           <button type="button" onclick="rteHr()" title="구분선"><i class="fas fa-minus"></i></button>
           <button type="button" onclick="document.getElementById('rteImgInput').click()" title="사진 삽입"><i class="fas fa-image"></i></button>
-          <button type="button" onclick="document.getElementById('rteBaInput').click()" title="치료 전후 사진 — 로그인한 회원만 보입니다" class="lbl" style="width:auto;gap:.35rem"><i class="fas fa-lock"></i> 전후 사진</button>
-          <input type="file" id="rteBaInput" accept="image/*" multiple style="display:none" onchange="rteFiles(this.files,'${MEMBER_PHOTO_PREFIX.slice(0, -1)}');this.value=''">
           <input type="file" id="rteImgInput" accept="image/*" multiple style="display:none" onchange="rteFiles(this.files);this.value=''">
           <button type="button" id="rteVideoBtn" onmousedown="event.preventDefault()" onclick="rteVideoToggle()" title="영상 삽입" class="lbl" style="width:auto;gap:.35rem"><i class="fas fa-video"></i> 영상</button>
           <input type="file" id="rteVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" style="display:none" onchange="rteVideoFile(this.files[0]);this.value=''">
@@ -1110,8 +1098,8 @@ function columnForm(col?: Column, opts: { error?: string; origSlug?: string } = 
       </div>
       <label>대표 이미지 (썸네일·OG)</label>
       <input type="text" id="thumbnail" name="thumbnail" value="${esc(col?.thumbnail || '')}" placeholder="/api/images/..." oninput="updateSeo()">
-      <input type="file" accept="image/*" onchange="upload(this,'thumbnail',document.getElementById('thumbBa').checked?'ba':'')" style="margin-top:.3rem"><small class="muted"></small>
-      <label style="font-weight:400;line-height:1.6"><input type="checkbox" id="thumbBa" style="width:auto;margin-right:.5rem">치료 전후 사진입니다 — 올리기 전에 체크하면 로그인한 회원에게만 보이고, 목록과 공유 화면에는 병원 사진이 대신 나옵니다</label>
+      <input type="file" accept="image/*" onchange="upload(this,'thumbnail','')" style="margin-top:.3rem"><small class="muted"></small>
+      
     </div>
 
     <div class="panel">

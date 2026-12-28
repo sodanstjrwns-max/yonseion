@@ -1,5 +1,6 @@
 // ============================================================================
 // 치료 전후 사진 — 로그인한 회원만 본다 (2026-12-18, 보건소 유튜브 지적 뒤 정리)
+//   · 2026-12-28: 칼럼 사진은 원장 요청으로 다시 누구나 본다. 사례 「치료 후」·접착수복(ba-) 은 그대로 회원 전용.
 //   · 사진 주소만 보고 정한다: 이름이 ba- 로 시작하거나 아래 목록에 있으면 회원 전용.
 //   · 비회원 화면에는 사진 주소를 싣지 않고, 주소를 직접 열어도 /api/images 가 403 으로 막는다.
 //   · 새 사진은 관리자 편집기의 「전후 사진」 버튼(또는 사진을 눌러 자물쇠)으로 올리면 ba- 이름이 붙는다.
@@ -8,8 +9,9 @@ import type { LiteImage } from './column-og'
 
 export const MEMBER_PHOTO_PREFIX = 'ba-'
 
-/** 이 규칙 전에 올라온 칼럼 사진 중 치료 전후가 함께 나오는 것 (2026-12-18 전체를 눈으로 확인) */
-export const LOCKED_PHOTO_IDS = [
+/** 2026-12-18 회원 전용으로 돌렸던 칼럼 사진 — 2026-12-28 김경희 원장 요청·대표 승인으로 다시 누구나 보게 함(기록용, 잠그지 않음).
+ *  민원이 오면 아래 LOCKED_PHOTO_IDS 에 이 목록을 다시 넣으면 된다. */
+export const COLUMN_PHOTOS_UNLOCKED_20261228 = [
   'mvsv4xdn51vj', 'mvollfserby8', 'mvyyfny0vzno', 'mvyygfpikxbs', 'mvz0qvb6d56q', 'mx72f59u9uep', 'mx72hav5xriy',
   'mxqwdx8o8n00', 'mxqxeel3kpsk', 'mxqxg7qsjcge', 'muxfbbtef73o', 'mwbyg852pkal', 'mvf02z4lgcgn', 'mvf03gbg3kv7',
   'mxhcgrzikx31', 'mxhcrtw0jrrk', 'mva8op2da2wj', 'mvsv3majbocv', 'mvsv1gzme3ka', 'mwsrmwv8ejtv', 'mwsrndumtmir',
@@ -18,6 +20,9 @@ export const LOCKED_PHOTO_IDS = [
   'mse6vhs0e85w', 'mse6xrmtijnk', 'mse6yqkoxq3l', 'mtcn7mv8kcu6',
   'mrlh58tt0psq', // 앞 사진(뼈 부족)과 짝인 식립 뒤 CT
 ]
+/** 칼럼 사진 중 회원 전용 — 2026-12-28 부터 비움 */
+export const LOCKED_PHOTO_IDS: string[] = []
+
 /** 치료 사례의 「치료 후」 사진 — 화면에서는 전부터 회원 전용이었고, 이제 주소를 직접 열어도 막힌다 (2026-12-18 현재 54장) */
 const CASE_AFTER_IDS = [
   'mx77djhpsvf5', 'mx77dqcfshuw', 'mwy9f6jbgndf', 'mwy9i656k2m6', 'face-mwy9ibwgodro', 'mwnap34mtf4p',
