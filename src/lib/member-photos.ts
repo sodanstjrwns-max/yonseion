@@ -55,8 +55,8 @@ export const hasMemberPhoto = (html: string): boolean => (String(html || '').mat
 export function memberPhotoLock(path: string, opts: { compact?: boolean; label?: string } = {}): string {
   const back = encodeURIComponent(path)
   const label = opts.label || '치료 전후 사진은 회원 전용입니다'
-  if (opts.compact) return `<span class="ba-lock ba-lock--s"><i class="fas fa-lock" aria-hidden="true"></i><span class="ba-lock-t">${label}</span><a href="/login?back=${back}" rel="nofollow">로그인</a></span>`
-  return `<span class="ba-lock"><i class="fas fa-lock" aria-hidden="true"></i><span class="ba-lock-t">${label}</span><span class="ba-lock-d">로그인하시면 사진을 보실 수 있습니다</span><span class="ba-lock-b"><a class="ba-lock-in" href="/login?back=${back}" rel="nofollow">로그인</a><a href="/signup?back=${back}" rel="nofollow">회원가입</a></span></span>`
+  if (opts.compact) return `<span class="ba-lock ba-lock--s"><span class="ba-lock-t">${label}</span><a href="/login?back=${back}" rel="nofollow">로그인</a></span>`
+  return `<span class="ba-lock"><span class="ba-lock-t">${label}</span><span class="ba-lock-d">로그인하시면 사진을 보실 수 있습니다</span><span class="ba-lock-b"><a class="ba-lock-in" href="/login?back=${back}" rel="nofollow">로그인</a><a href="/signup?back=${back}" rel="nofollow">회원가입</a></span></span>`
 }
 
 /** 본문의 회원 전용 사진을 자물쇠 안내로 바꾼다 — 첫 장은 크게, 다음부터는 한 줄로 */
@@ -64,17 +64,6 @@ export function lockMemberPhotos(html: string, path: string, shown = 0): string 
   let n = shown
   return String(html || '').replace(IMG_RE, (tag) => (isMemberPhoto(srcOf(tag)) ? memberPhotoLock(path, { compact: n++ > 0 }) : tag))
 }
-
-export const MEMBER_PHOTO_CSS = `
-  .ba-lock{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.45rem;min-height:250px;padding:2rem 1.4rem;border-radius:4px;background:linear-gradient(135deg,#1a2c4a,#0c1830);color:#fff;text-align:center;line-height:1.6;word-break:keep-all}
-  .ba-lock>i{font-size:1.5rem;color:var(--gold-light,#E0C99B);margin-bottom:.5rem}
-  .ba-lock-t{font-weight:600}
-  .ba-lock-d{font-size:.86rem;opacity:.78}
-  .ba-lock-b{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1.1rem;margin-top:.9rem}
-  .ba-lock a,.prose .ba-lock a{display:inline-flex;align-items:center;min-height:44px;color:var(--gold-light,#E0C99B);font-size:.9rem;text-decoration:underline;text-underline-offset:3px}
-  .ba-lock a.ba-lock-in,.prose .ba-lock a.ba-lock-in{padding:0 1.5rem;border-radius:3px;background:#fff;color:#14243E;font-weight:600;text-decoration:none}
-  .ba-lock--s{flex-direction:row;flex-wrap:wrap;gap:.2rem .9rem;min-height:0;padding:.7rem 1.2rem;font-size:.92rem}
-  .ba-lock--s>i{font-size:.95rem;margin:0}`
 
 // --- 목록 썸네일·SNS 공유 이미지 -------------------------------------------------
 // 대표 사진이 전후 사진인 칼럼은 누구에게나 병원 사진을 대신 보여 준다(치료 사례 목록이 치료 전 사진만 쓰는 것과 같은 이유).

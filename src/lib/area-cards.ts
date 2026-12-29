@@ -41,13 +41,8 @@ export const HUB_OG = '/static/img/cards/oncheonjang-hub-1200x630.jpg'
 
 /** 본문 H1 바로 아래 대표 사진 (og 와 같은 사진) */
 export function areaHeroFigure(c: AreaCard): string {
-  return `<figure class="area-hero-fig"><img src="${cardBody(c)}" alt="${cardAlt(c)}" width="1200" height="${c.bodyH}" fetchpriority="high" decoding="async"><figcaption>${c.photoDesc} · ${clinic.nameKo}</figcaption></figure>`
+  return `<div class="container hf"><figure class="area-hero-fig"><img src="${cardBody(c)}" alt="${cardAlt(c)}" width="1200" height="${c.bodyH}" decoding="async"><figcaption>${c.photoDesc} · ${clinic.nameKo}</figcaption></figure></div>`
 }
-export const AREA_HERO_FIG_CSS = `<style>
-  .area-hero-fig{margin:2.2rem 0 0;max-width:62rem;border-radius:14px;overflow:hidden;background:var(--paper-2);box-shadow:0 10px 34px rgba(46,58,75,.10)}
-  .area-hero-fig img{display:block;width:100%;height:auto}
-  .area-hero-fig figcaption{font-size:.8rem;color:var(--mist);padding:.65rem 1rem;background:var(--paper);border-top:1px solid var(--line)}
-</style>`
 
 /** JSON-LD 용 ImageObject (og 와 같은 파일) */
 export function cardImageObject(c: AreaCard) {
@@ -63,21 +58,6 @@ export function areaCardGrid(idPrefix: string): string {
       `<strong class="onc-card-title" id="${idPrefix}-${i}">${c.name}</strong>` +
       `<span class="onc-card-line">${c.line}</span></span></a></li>`).join('')}</ul>`
 }
-
-export const AREA_CARD_CSS = `<style>
-  .onc-cards{list-style:none;margin:1.8rem 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.4rem}
-  .onc-card{display:flex;flex-direction:column;height:100%;text-decoration:none;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:transform .35s var(--ease,ease),box-shadow .35s var(--ease,ease),border-color .35s}
-  .onc-card:hover{transform:translateY(-4px);border-color:var(--gold);box-shadow:0 14px 34px rgba(46,58,75,.12)}
-  .onc-card-img{display:block;aspect-ratio:1/1;overflow:hidden;background:var(--paper-2)}
-  .onc-card-img img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s var(--ease,ease)}
-  .onc-card:hover .onc-card-img img{transform:scale(1.04)}
-  .onc-card-body{display:flex;flex-direction:column;gap:.35rem;padding:1.05rem 1.15rem 1.3rem}
-  .onc-card-tag{font-family:var(--serif);font-size:.72rem;letter-spacing:.12em;color:var(--gold-2)}
-  .onc-card-title{font-family:var(--serif-kr);font-size:1.12rem;font-weight:600;color:var(--ink)}
-  .onc-card-line{font-size:.86rem;line-height:1.65;color:var(--mist)}
-  @media (max-width:900px){.onc-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}}
-  @media (max-width:520px){.onc-card-body{padding:.8rem .85rem 1rem}.onc-card-title{font-size:1rem}.onc-card-line{font-size:.8rem}}
-</style>`
 
 /** 화면 카드와 1:1 ItemList (같은 순서·이름·URL·사진) */
 export function areaCardItemList(listPath: string) {

@@ -1,12 +1,7 @@
-import { html, raw } from 'hono/html'
+import { raw } from 'hono/html'
 import type { Faq } from '../data/faqs'
+import { qa } from './skin'
 
 export function FaqAccordion(faqs: Faq[]) {
-  return html`<div class="reveal">
-    ${raw(faqs.map((f) => `
-      <div class="faq-item">
-        <button class="faq-q"><span>${f.q}</span><i class="fas fa-plus"></i></button>
-        <div class="faq-a"><p>${f.a}</p></div>
-      </div>`).join(''))}
-  </div>`
+  return raw(`<div>${faqs.map(qa).join('')}</div>`)
 }

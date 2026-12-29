@@ -9,7 +9,7 @@
 export const HUB_PATH = '/area/oncheonjang'
 export const HUB_ANCHOR = '온천장 치과'
 
-export const hubA = (style = '') => `<a href="${HUB_PATH}"${style ? ` style="${style}"` : ''}>${HUB_ANCHOR}</a>`
+export const hubA = () => `<a href="${HUB_PATH}">${HUB_ANCHOR}</a>`
 
 export function slugHash(s: string): number {
   let h = 5381
@@ -27,7 +27,7 @@ const COLUMN_LINES: [string, string][] = [
 /** 칼럼 본문 끝(작성자 박스 위) 지역 안내 1문장 HTML */
 export function columnHubLine(slug: string): string {
   const [pre, post] = COLUMN_LINES[slugHash(slug || '') % COLUMN_LINES.length]
-  return `<p class="hub-local-line" style="margin-top:3rem;padding:1rem 1.2rem;border-left:3px solid var(--gold,#C59F66);background:var(--paper-2,#f7f5f0);border-radius:6px;line-height:1.8">${pre}${hubA()}${post}</p>`
+  return `<p class="hub-local-line">${pre}${hubA()}${post}</p>`
 }
 
 /** 본문 HTML 에 이미 허브 링크가 있는지 (있으면 문장 블록 생략 → 페이지당 2개 이하) */

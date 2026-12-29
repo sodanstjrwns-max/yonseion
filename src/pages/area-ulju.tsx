@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html'
-import { Layout, Breadcrumb } from '../components/layout'
+import { Layout, Sub } from '../components/layout'
+import { AR, bandBook, glyph, hero } from '../components/skin'
 import { clinic } from '../data/clinic'
 import { doctors } from '../data/doctors'
 import { breadcrumbSchema, faqSchema } from '../lib/schema'
@@ -183,29 +184,21 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
   const mapQuery = encodeURIComponent(clinic.address)
   const others = uljuTreatmentSlugs.filter((s) => s !== treatmentSlug)
 
+  const top = hero({ ring: 'radar', obj: glyph('울주'), crumb, eb: '울산 울주 → 부산 동래구 온천장 · 원거리 내원 안내', h1, lead: `<p class="ld" id="ulju-answer">${c.lead}</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">울산 울주 → 부산 동래구 온천장 · 원거리 내원 안내</p>
-      <h1 style="font-size:var(--t-h2)">${h1}</h1>
-      <p class="lead" id="ulju-answer">${c.lead}</p>
-    </div>
-  </section>
-  ${Breadcrumb(crumb)}
-
   <section class="section--tight">
     <div class="container">
       <div class="detail-grid">
         <div>
-          <aside class="ulju-note" data-reveal role="note">
+          <aside class="ulju-note" role="note">
             <strong>${c.noteTitle}</strong>
             <p>${c.note}</p>
           </aside>
 
-          <article class="prose" data-reveal>
+          <article class="prose">
             <h2>${c.worthH2}</h2>
             ${raw(c.worth.map((p) => `<p>${p}</p>`).join(''))}
-            <p><a href="/treatments/${treatmentSlug}" class="link-arrow">${treatmentName} 진료 자세히 보기 <i class="fas fa-arrow-right"></i></a></p>
+            <p><a href="/treatments/${treatmentSlug}" class="link-arrow">${treatmentName} 진료 자세히 보기 ${AR}</a></p>
 
             <h2>${c.visitH2}</h2>
             ${raw(c.visit.map((p) => `<p>${p}</p>`).join(''))}
@@ -216,28 +209,28 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
             </ul>
           </article>
 
-          <div class="map-embed" data-reveal style="margin-top:2rem;border-radius:14px;overflow:hidden;box-shadow:0 8px 30px rgba(20,36,62,.08)">
+          <div class="map-embed">
             <iframe src="https://maps.google.com/maps?q=${mapQuery}&z=16&output=embed"
-              width="100%" height="360" style="border:0;display:block;filter:grayscale(.12)"
+              width="100%" height="360"
               loading="lazy" referrerpolicy="no-referrer-when-downgrade"
               title="${clinic.nameKo} 위치 — ${clinic.address}"></iframe>
           </div>
-          <div data-reveal style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem">
-            <a href="${clinic.mapUrl}" target="_blank" rel="noopener" class="faq-tab"><i class="fas fa-location-dot"></i> 네이버플레이스</a>
-            <a href="https://map.kakao.com/?q=${mapQuery}" target="_blank" rel="noopener" class="faq-tab"><i class="fas fa-map"></i> 카카오맵</a>
-            <a href="/directions" class="faq-tab"><i class="fas fa-map-location-dot"></i> 오시는 길</a>
+          <div class="fx1">
+            <a href="${clinic.mapUrl}" target="_blank" rel="noopener" class="faq-tab">네이버플레이스</a>
+            <a href="https://map.kakao.com/?q=${mapQuery}" target="_blank" rel="noopener" class="faq-tab">카카오맵</a>
+            <a href="/directions" class="faq-tab">오시는 길</a>
           </div>
 
-          <div class="prose" data-reveal style="margin-top:3rem">
+          <div class="prose">
             <h2>울주에서 상담 전에 많이 묻는 질문</h2>
             <div class="enc-faq">
-              ${raw(c.faqs.map((f) => `<details><summary>${f.q}</summary><p>${f.a}</p></details>`).join(''))}
+              ${raw(c.faqs.map((f) => `<details class="qa"><summary>${f.q}</summary><p>${f.a}</p></details>`).join(''))}
             </div>
           </div>
 
-          <div class="prose" data-reveal style="margin-top:2.5rem">
+          <div class="prose">
             <h2>함께 보면 좋은 안내</h2>
-            <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem">
+            <div class="fx1">
               ${raw(others.map((s) => `<a href="/area/${ULJU_SLUG}-${s}" class="faq-tab">${COPY[s].crumb}</a>`).join(''))}
               <a href="/area/oncheonjang" class="faq-tab">온천장 치과</a>
               <a href="/pricing" class="faq-tab">비급여 수가 안내</a>
@@ -247,41 +240,22 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
         <aside class="sidebar">
           <div class="sidebar-box">
             <h3>병원 위치</h3>
-            <p style="font-size:.86rem;line-height:1.7">${clinic.address}</p>
-            <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem">${clinic.subway}</p>
+            <p>${clinic.address}</p>
+            <p>${clinic.subway}</p>
           </div>
           <div class="sidebar-box">
             <h3>진료시간</h3>
-            <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
-            <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
+            <p>${clinic.hoursSummary}</p>
+            <p class="muted">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
             <h3>상담·예약</h3>
-            <a href="/reservation">예약 상담 신청</a>
-            <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
-            <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약</a>
+            <a href="/reservation">예약 상담 신청 ${AR}</a>
+            <a href="tel:${clinic.phoneRaw}">${clinic.phone} ${AR}</a>
+            <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약 ${AR}</a>
           </div>
         </aside>
       </div>
-    </div>
-  </section>
-  <style>
-    .ulju-note{border:1px solid var(--line);border-left:4px solid var(--gold);background:#fff;border-radius:6px;padding:1.1rem 1.3rem;margin:0 0 2rem}
-    .ulju-note strong{display:block;color:var(--ink);margin-bottom:.35rem}
-    .ulju-note p{margin:0;line-height:1.75;font-size:.95rem}
-    .ulju-plan{list-style:none;margin:0 0 1.4rem;padding:0}
-    .ulju-plan li{border-bottom:1px solid var(--line);padding:.75rem 0;margin:0;line-height:1.75}
-    .enc-faq details{border-bottom:1px solid var(--line);padding:.2rem 0}
-    .enc-faq summary{cursor:pointer;font-weight:600;color:var(--ink);padding:1rem 0;list-style:none}
-    .enc-faq summary::-webkit-details-marker{display:none}
-    .enc-faq summary::before{content:'Q. ';color:var(--gold-2)}
-    .enc-faq details p{margin:0 0 1rem}
-  </style>
-
-  <section class="section cta-band">
-    <div class="container">
-      <h2 data-reveal>${c.cta}</h2>
-      <a href="/reservation" class="btn btn-primary" data-reveal data-reveal-delay="1" style="margin-top:2rem">예약 상담 신청 <i class="fas fa-arrow-right"></i></a>
     </div>
   </section>
   `
@@ -290,6 +264,7 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
     title,
     description: c.description,
     path,
+    bodyClass: 'ard',
     keywords: `울산 ${treatmentName}, 울주 ${treatmentName}, 부산 동래 ${treatmentName}, ${clinic.nameShort}`,
     jsonLd: [
       breadcrumbSchema(crumb),
@@ -318,5 +293,5 @@ export function UljuAreaPage(treatmentSlug: string, treatmentName: string) {
       },
       faqSchema(c.faqs),
     ],
-  }, body)
+  }, Sub(top, body, bandBook(c.cta)))
 }

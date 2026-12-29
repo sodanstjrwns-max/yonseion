@@ -11,7 +11,8 @@ import {
   hashPassword, verifyPassword, safeBack,
 } from '../lib/auth'
 import type { User } from '../data/types'
-import { Layout } from '../components/layout'
+import { Layout, Sub } from '../components/layout'
+import { hero } from '../components/skin'
 import { clinic } from '../data/clinic'
 
 export const member = new Hono<{ Bindings: Bindings }>()
@@ -26,18 +27,12 @@ for (const p of ['/login', '/signup']) {
 
 // ---------- 공통 폼 셸 ----------
 function authShell(opts: { title: string; eyebrow: string; lead: string; formHtml: string; path: string; error?: string; notice?: string }) {
+  const top = hero({ eb: opts.eyebrow, h1: opts.title, lead: `<p class="ld">${opts.lead}</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">${opts.eyebrow}</p>
-      <h1 style="font-size:var(--t-h2)">${opts.title}</h1>
-      <p class="lead">${opts.lead}</p>
-    </div>
-  </section>
   <section class="section--tight">
-    <div class="container" style="max-width:560px">
-      ${raw(opts.error ? `<div role="alert" style="background:#FBEDEA;border:1px solid #E5B8AE;color:#8C3A2B;border-radius:4px;padding:.9rem 1.1rem;margin-bottom:1.4rem;font-size:.9rem"><i class="fas fa-circle-exclamation" style="margin-right:.5rem"></i>${opts.error}</div>` : '')}
-      ${raw(opts.notice ? `<div role="status" style="background:#EFF5EE;border:1px solid #BCD4BA;color:#2E5E3A;border-radius:4px;padding:.9rem 1.1rem;margin-bottom:1.4rem;font-size:.9rem"><i class="fas fa-circle-check" style="margin-right:.5rem"></i>${opts.notice}</div>` : '')}
+    <div class="container">
+      ${raw(opts.error ? `<div class="form-result err" role="alert">${opts.error}</div>` : '')}
+      ${raw(opts.notice ? `<div class="form-result ok" role="status">${opts.notice}</div>` : '')}
       ${raw(opts.formHtml)}
     </div>
   </section>`
@@ -45,46 +40,44 @@ function authShell(opts: { title: string; eyebrow: string; lead: string; formHtm
     title: `${opts.title} | ${clinic.nameKo}`,
     description: `${clinic.nameKo} ${opts.title} — 치료 전후 사진 열람 등 회원 전용 콘텐츠를 이용하실 수 있습니다.`,
     path: opts.path,
+    bodyClass: 'auth',
     robots: 'noindex, follow', // 로그인·회원가입(?back= 변형 포함)은 색인 대상 아님
-  }, body)
+  }, Sub(top, body))
 }
 
-const fieldCss = `style="margin-bottom:1.1rem"`
-const inputCss = `style="width:100%;padding:.85rem 1rem;border:1px solid var(--line);border-radius:4px;font:inherit;background:#fff;color:var(--ink)"`
-const labelCss = `style="display:block;font-size:.82rem;font-weight:600;letter-spacing:.02em;margin-bottom:.4rem;color:var(--ink)"`
 
 const backQs = (back: string) => (back === '/' ? '' : `?back=${encodeURIComponent(back)}`)
 
 // ---------- 회원가입 ----------
 function signupForm(v: Record<string, string> = {}, back = '/') {
   return `
-  <form method="POST" action="/signup" class="auth-form" style="background:#fff;border:1px solid var(--line);border-radius:6px;padding:2.2rem">
+  <form method="POST" action="/signup" class="auth-form">
     <input type="hidden" name="back" value="${back}">
-    <div ${fieldCss}><label ${labelCss} for="su-name">이름 *</label>
-      <input ${inputCss} id="su-name" name="name" required maxlength="30" value="${v.name || ''}" autocomplete="name"></div>
-    <div ${fieldCss}><label ${labelCss} for="su-email">이메일 *</label>
-      <input ${inputCss} id="su-email" name="email" type="email" required maxlength="80" value="${v.email || ''}" autocomplete="email" placeholder="example@email.com"></div>
-    <div ${fieldCss}><label ${labelCss} for="su-phone">휴대전화 *</label>
-      <input ${inputCss} id="su-phone" name="phone" type="tel" required pattern="[\\d\\-+() ]{8,20}" maxlength="20" value="${v.phone || ''}" autocomplete="tel" placeholder="010-0000-0000"></div>
-    <div ${fieldCss}><label ${labelCss} for="su-pw">비밀번호 * <small style="font-weight:400;color:var(--mist)">(8자 이상)</small></label>
-      <input ${inputCss} id="su-pw" name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password"></div>
+    <div><label for="su-name">이름 *</label>
+      <input id="su-name" name="name" required maxlength="30" value="${v.name || ''}" autocomplete="name"></div>
+    <div><label for="su-email">이메일 *</label>
+      <input id="su-email" name="email" type="email" required maxlength="80" value="${v.email || ''}" autocomplete="email" placeholder="example@email.com"></div>
+    <div><label for="su-phone">휴대전화 *</label>
+      <input id="su-phone" name="phone" type="tel" required pattern="[\\d\\-+() ]{8,20}" maxlength="20" value="${v.phone || ''}" autocomplete="tel" placeholder="010-0000-0000"></div>
+    <div><label for="su-pw">비밀번호 * <small>(8자 이상)</small></label>
+      <input id="su-pw" name="password" type="password" required minlength="8" maxlength="64" autocomplete="new-password"></div>
 
-    <div style="border:1px solid var(--line);border-radius:4px;padding:1.1rem 1.2rem;margin:1.6rem 0 1.2rem;background:var(--paper)">
-      <label style="display:flex;gap:.6rem;align-items:flex-start;font-size:.88rem;cursor:pointer;margin-bottom:.7rem">
-        <input type="checkbox" name="agreePrivacy" required style="margin-top:.25rem">
+    <div>
+      <label>
+        <input type="checkbox" name="agreePrivacy" required>
         <span><strong>[필수]</strong> 개인정보 수집·이용에 동의합니다.
-          <a href="/privacy" target="_blank" style="color:var(--gold-2);text-decoration:underline">자세히 보기</a><br>
-          <small style="color:var(--mist)">수집 항목: 이름·이메일·휴대전화 / 이용 목적: 회원제 콘텐츠 제공, 예약 상담 / 보유 기간: 회원 탈퇴 시까지</small></span>
+          <a href="/privacy" target="_blank">자세히 보기</a><br>
+          <small>수집 항목: 이름·이메일·휴대전화 / 이용 목적: 회원제 콘텐츠 제공, 예약 상담 / 보유 기간: 회원 탈퇴 시까지</small></span>
       </label>
-      <label style="display:flex;gap:.6rem;align-items:flex-start;font-size:.88rem;cursor:pointer">
-        <input type="checkbox" name="agreeMarketing" style="margin-top:.25rem">
+      <label>
+        <input type="checkbox" name="agreeMarketing">
         <span><strong>[선택]</strong> 마케팅 정보 수신에 동의합니다.<br>
-          <small style="color:var(--mist)">진료 안내·이벤트 소식을 이메일·문자로 받아보실 수 있으며, 언제든 철회할 수 있습니다.</small></span>
+          <small>진료 안내·이벤트 소식을 이메일·문자로 받아보실 수 있으며, 언제든 철회할 수 있습니다.</small></span>
       </label>
     </div>
 
-    <button class="btn-primary" style="width:100%;justify-content:center">회원가입 <i class="fas fa-arrow-right"></i></button>
-    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">이미 회원이신가요? <a href="/login${backQs(back)}" style="color:var(--gold-2);text-decoration:underline">로그인</a></p>
+    <button class="bt">회원가입</button>
+    <p>이미 회원이신가요? <a href="/login${backQs(back)}">로그인</a></p>
   </form>`
 }
 
@@ -145,14 +138,14 @@ member.post('/signup', async (c) => {
 // ---------- 로그인 ----------
 function loginForm(back = '/') {
   return `
-  <form method="POST" action="/login" class="auth-form" style="background:#fff;border:1px solid var(--line);border-radius:6px;padding:2.2rem">
+  <form method="POST" action="/login" class="auth-form">
     <input type="hidden" name="back" value="${back}">
-    <div ${fieldCss}><label ${labelCss} for="li-email">이메일</label>
-      <input ${inputCss} id="li-email" name="email" type="email" required autocomplete="email"></div>
-    <div ${fieldCss}><label ${labelCss} for="li-pw">비밀번호</label>
-      <input ${inputCss} id="li-pw" name="password" type="password" required autocomplete="current-password"></div>
-    <button class="btn-primary" style="width:100%;justify-content:center;margin-top:.6rem">로그인 <i class="fas fa-arrow-right"></i></button>
-    <p style="text-align:center;font-size:.85rem;margin-top:1.2rem;color:var(--mist)">아직 회원이 아니신가요? <a href="/signup${backQs(back)}" style="color:var(--gold-2);text-decoration:underline">회원가입</a></p>
+    <div><label for="li-email">이메일</label>
+      <input id="li-email" name="email" type="email" required autocomplete="email"></div>
+    <div><label for="li-pw">비밀번호</label>
+      <input id="li-pw" name="password" type="password" required autocomplete="current-password"></div>
+    <button class="bt">로그인</button>
+    <p>아직 회원이 아니신가요? <a href="/signup${backQs(back)}">회원가입</a></p>
   </form>`
 }
 

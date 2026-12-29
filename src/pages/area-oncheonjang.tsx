@@ -1,10 +1,11 @@
 import { html, raw } from 'hono/html'
-import { Layout, Breadcrumb } from '../components/layout'
+import { Layout, Sub } from '../components/layout'
+import { AR, bandBook, glyph, hero, qa } from '../components/skin'
 import { clinic } from '../data/clinic'
 import { doctors } from '../data/doctors'
 import { getTreatment } from '../data/treatments'
 import { breadcrumbSchema, faqSchema, areaServiceSchema } from '../lib/schema'
-import { ONCHEONJANG_CARDS, getAreaCard, areaHeroFigure, AREA_HERO_FIG_CSS, cardOg, cardAlt, cardImageObject, type AreaCard } from '../lib/area-cards'
+import { ONCHEONJANG_CARDS, getAreaCard, areaHeroFigure, cardOg, cardAlt, cardImageObject, type AreaCard } from '../lib/area-cards'
 
 // ============================================================================
 // 온천장 핵심 하위 페이지 신설 2개 (2026-10-14) — /area/oncheonjang-root-canal · /area/oncheonjang-tmj-occlusion
@@ -111,78 +112,59 @@ export function OncheonjangExtraPage(slug: string) {
   const crumb = [{ name: '홈', url: '/' }, { name: '지역별 안내', url: '/area' }, { name: '온천장 치과', url: '/area/oncheonjang' }, { name: card.name, url: path }]
   const siblings = ONCHEONJANG_CARDS.filter((c) => c.slug !== slug)
 
+  const top = hero({ ring: 'radar', obj: glyph('진료'), crumb, eb: p.eyebrow, h1: p.h1.replace(/<br\s*\/?>/g, '\n'), lead: `<p class="ld" id="area-answer">${p.lead}</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">${p.eyebrow}</p>
-      <h1 style="font-size:var(--t-h2)">${raw(p.h1)}</h1>
-      <p class="lead" id="area-answer">${p.lead}</p>
-      ${raw(areaHeroFigure(card) + AREA_HERO_FIG_CSS)}
-    </div>
-  </section>
-  ${Breadcrumb(crumb)}
-
+  ${raw(areaHeroFigure(card))}
   <section class="section--tight">
     <div class="container">
       <div class="detail-grid">
         <div>
-          <article class="prose" data-reveal>
-            <p class="hub-local-line muted" style="font-size:.9rem;line-height:1.75;margin-bottom:1.6rem"><i class="fas fa-location-dot" style="color:var(--gold);margin-right:.4rem"></i>병원 위치·진료시간·의료진 종합 안내: ${raw(hub)}</p>
+          <article class="prose">
+            <p class="hub-local-line muted">병원 위치·진료시간·의료진 종합 안내: ${raw(hub)}</p>
             ${raw(p.body)}
           </article>
 
-          <div class="prose" data-reveal style="margin-top:2.5rem">
+          <div class="prose">
             <h2>온천장에서 받으실 수 있는 다른 진료</h2>
-            <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem">
+            <div class="fx1">
               ${raw(siblings.map((c) => `<a href="/area/${c.slug}" class="faq-tab">${c.name}</a>`).join(''))}
               <a href="/treatments/${tx.slug}" class="faq-tab">${tx.name} 진료 안내</a>
             </div>
           </div>
 
-          <div style="margin-top:3.5rem" data-reveal>
-            <h2 style="font-family:var(--serif-kr);font-size:var(--t-h3);margin-bottom:1rem">자주 묻는 질문</h2>
+          <div>
+            <h2>자주 묻는 질문</h2>
             <div class="faq-list">
-              ${raw(p.faqs.map((f) => `
-                <div class="faq-item">
-                  <button class="faq-q"><span>${f.q}</span><i class="fas fa-plus"></i></button>
-                  <div class="faq-a"><div class="faq-a-inner"><p>${f.a}</p></div></div>
-                </div>`).join(''))}
+              ${raw(p.faqs.map(qa).join(''))}
             </div>
           </div>
         </div>
         <aside class="sidebar">
           <div class="sidebar-box">
             <h3>진료 의료진</h3>
-            <p style="font-weight:600;color:var(--ink)">${doc.name} ${doc.role}</p>
-            <p class="muted" style="font-size:.85rem;margin:.4rem 0 .8rem">${doc.title}</p>
-            <a href="/doctors/${doc.slug}" class="link-arrow" style="font-size:.88rem">소개 보기 <i class="fas fa-arrow-right"></i></a>
+            <p>${doc.name} ${doc.role}</p>
+            <p class="muted">${doc.title}</p>
+            <a href="/doctors/${doc.slug}" class="link-arrow">소개 보기 ${AR}</a>
           </div>
           <div class="sidebar-box">
             <h3>오시는 길</h3>
-            <p style="font-size:.86rem;line-height:1.7">${clinic.address}</p>
-            <p style="font-size:.86rem;font-weight:600;color:var(--ink);margin-top:.4rem">${clinic.subway}</p>
+            <p>${clinic.address}</p>
+            <p>${clinic.subway}</p>
           </div>
           <div class="sidebar-box">
             <h3>진료시간</h3>
-            <p style="font-size:.88rem;line-height:1.8">${clinic.hoursSummary}</p>
-            <p class="muted" style="font-size:.82rem">${clinic.closedDays}</p>
+            <p>${clinic.hoursSummary}</p>
+            <p class="muted">${clinic.closedDays}</p>
           </div>
           <div class="sidebar-box">
             <h3>상담</h3>
-            <a href="/reservation">예약 상담 신청</a>
-            <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
-            <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약</a>
-            <a href="/directions">오시는 길 상세</a>
+            <a href="/reservation">예약 상담 신청 ${AR}</a>
+            <a href="tel:${clinic.phoneRaw}">${clinic.phone} ${AR}</a>
+            <a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener">네이버 예약 ${AR}</a>
+            <a href="/directions">오시는 길 상세 ${AR}</a>
           </div>
         </aside>
       </div>
-    </div>
-  </section>
-
-  <section class="section cta-band">
-    <div class="container">
-      <h2 data-reveal>${raw(p.ctaTitle)}</h2>
-      <a href="/reservation" class="btn btn-primary" data-reveal data-reveal-delay="1" style="margin-top:2rem">예약 상담 신청 <i class="fas fa-arrow-right"></i></a>
     </div>
   </section>
   `
@@ -190,6 +172,7 @@ export function OncheonjangExtraPage(slug: string) {
     title: p.title,
     description: p.description,
     path,
+    bodyClass: 'ard',
     ogImage: clinic.domain + cardOg(card),
     ogImageAlt: cardAlt(card),
     jsonLd: [
@@ -218,5 +201,5 @@ export function OncheonjangExtraPage(slug: string) {
       }),
       faqSchema(p.faqs),
     ],
-  }, body)
+  }, Sub(top, body, bandBook(p.ctaTitle)))
 }

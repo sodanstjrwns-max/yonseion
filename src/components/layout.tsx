@@ -2,10 +2,8 @@ import { html, raw } from 'hono/html'
 import { clinic } from '../data/clinic'
 import { HUB_PATH, hubA } from '../lib/hub-link'
 import { coreTreatments, treatmentGroups, treatmentsByGroup } from '../data/treatments'
+import { AR } from './skin'
 import { organizationSchema } from '../lib/schema'
-
-// 정적 CSS 캐시 버스팅용 버전 — app.css 변경 시 이 값을 올리면 엣지/브라우저 캐시가 갱신됨
-const ASSET_VER = '20261110b'
 
 export interface SeoMeta {
   title: string
@@ -17,6 +15,8 @@ export interface SeoMeta {
   ogImageSize?: [number, number] | null // og:image 실제 크기. 기본 1200×630, null 이면 width/height 메타 생략(크기를 모르는 R2 사진)
   jsonLd?: object | object[]
   breadcrumb?: { name: string; url: string }[]
+  bodyClass?: string     // 하위 쪽 종류 이름(p-…). 스타일은 public/static/on/sub.css. 홈은 비워 둔다
+  bodyAttrs?: string     // <body> 에 덧붙일 속성(홈의 data-frames 등)
   robots?: string         // 기본 'index, follow, max-image-preview:large'. 얇은 용어·로그인 등은 'noindex, follow'
   ogType?: 'website' | 'article'
   article?: { published?: string; modified?: string; section?: string } // og:type=article 일 때 article:* 메타
@@ -25,175 +25,62 @@ export interface SeoMeta {
 // 기본 키워드(주로 네이버 대응) — 페이지에서 meta.keywords로 덮어쓸 수 있음
 const DEFAULT_KEYWORDS = '부산치과, 동래구치과, 온천동치과, 온천장역치과, 연세온치과, 임플란트, 심미보철, 생체모방치의학, 부산임플란트, 동래임플란트'
 
-// WebP 전송 헬퍼 — 원본 <img> 옆에 동일 이름 .webp 소스를 우선 제공(F2/F3 개선).
-// Cloudflare Pages는 정적파일을 Worker보다 먼저 서빙하므로 미들웨어 협상이 불가 → <picture>로 처리.
-// src에 붙은 쿼리(?v=...)는 그대로 두고 확장자만 .webp로 치환.
+// 사진 — 같은 이름의 .webp 를 쓴다(public/static/img 의 jpg·png 는 모두 webp 짝이 있다)
 export function picture(src: string, attrs = ''): string {
-  // /static/img/foo.jpg?v=1 → /static/img/foo.webp?v=1
-  const webp = src.replace(/\.(jpe?g|png)(\?[^"']*)?$/i, '.webp$2')
-  // 이미 webp이거나 확장자 매칭 실패 시엔 그냥 img만
-  if (webp === src) return `<img src="${src}" ${attrs}>`
-  return `<picture><source srcset="${webp}" type="image/webp"><img src="${src}" ${attrs}></picture>`
+  return `<img src="${src.replace(/\.(jpe?g|png)(\?[^"']*)?$/i, '.webp$2')}" ${attrs}>`
 }
 
-// 미니멀 로고 마크 — 단색 잉크 라인. 'ㅇ'(연세온의 ON) 모티프를 절제된 원으로
-export function logoMark() {
-  // 네이비 링 + 골드 코어 — "켜다(On)" 스위치 모티프. 로드 시 스트로크 드로잉.
-  return `<svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="lm">
-    <circle class="lm-ring" cx="20" cy="20" r="15.5" stroke="currentColor" stroke-width="1.6" pathLength="100"/>
-    <path class="lm-stem" d="M20 9.5v21" stroke="currentColor" stroke-width="1.6" pathLength="100"/>
-    <circle class="lm-core" cx="20" cy="20" r="3.4" fill="#C59F66"/>
-  </svg>`
-}
-
-// 키네틱 타이포 — 단어 마스크 + 글자 단위 stagger reveal
-// 단어를 .kw(overflow:hidden)로 감싸고, 각 글자를 .kc로 분할해 순차 등장
-export function kinetic(text: string): string {
-  return text.split(' ').map((w) => {
-    const chars = Array.from(w).map((ch) => `<span class="kc">${ch}</span>`).join('')
-    return `<span class="kw"><span class="kw-i">${chars}</span></span>`
-  }).join(' ')
-}
-
-// --------- HEADER (with mega menu) ---------
+// --------- 머리줄 ---------
 function Header() {
-  const groups = treatmentGroups
-  return html`
-  <header class="site-header">
-    <div class="nav-inner">
-      <a href="/" class="logo logo-img" aria-label="${clinic.nameKo} 홈">
-        <img src="/static/img/logo-horizontal-color-t.png" alt="${clinic.nameKo}" width="320" height="110" decoding="async" />
-      </a>
-      <nav class="gnb" aria-label="주 메뉴">
-        <a href="/mission" class="nav-link">병원미션</a>
-        <a href="/biomimetic" class="nav-link">생체모방치의학</a>
-        <a href="/doctors" class="nav-link">의료진</a>
-        <div class="has-mega">
-          <a href="/treatments" class="nav-link">진료 <i class="fas fa-chevron-down" style="font-size:.6rem;margin-left:2px"></i></a>
-          <div class="mega" role="menu">
-            <div class="mega-inner">
-              ${raw(groups.map((g) => `
-                <div class="mega-col">
-                  <p class="mega-title">${g}</p>
-                  ${treatmentsByGroup(g).map((t) => `
-                    <a class="mega-item" href="/treatments/${t.slug}">${t.name}${t.category === 'core' ? '<span class="badge">핵심</span>' : ''}</a>
-                  `).join('')}
-                </div>
-              `).join(''))}
-            </div>
-          </div>
-        </div>
-        <div class="has-mega">
-          <a href="/cases/gallery" class="nav-link">콘텐츠 <i class="fas fa-chevron-down" style="font-size:.6rem;margin-left:2px"></i></a>
-          <div class="mega" role="menu">
-            <div class="mega-inner">
-              <div class="mega-col"><p class="mega-title">케이스</p>
-                <a class="mega-item" href="/cases/gallery">비포 / 애프터</a>
-              </div>
-              <div class="mega-col"><p class="mega-title">지식</p>
-                <a class="mega-item" href="/column">원장 칼럼</a>
-                <a class="mega-item" href="/encyclopedia">치과 백과사전</a>
-              </div>
-              <div class="mega-col"><p class="mega-title">영상</p>
-                <a class="mega-item" href="/video">병원 영상</a>
-              </div>
-              <div class="mega-col"><p class="mega-title">안내</p>
-                <a class="mega-item" href="/pricing">진료비용 안내</a>
-                <a class="mega-item" href="/faq">자주 묻는 질문</a>
-                <a class="mega-item" href="/notice">공지사항</a>
-              </div>
-            </div>
-          </div>
-        </div>
-        <a href="/directions" class="nav-link">오시는 길</a>
-      </nav>
-      <a href="/reservation" class="header-cta">예약 상담 <i class="fas fa-arrow-right" style="font-size:.75rem"></i></a>
-      <button class="nav-toggle" aria-label="메뉴 열기"><span></span><span></span><span></span></button>
-    </div>
-  </header>
-
-  <div class="mobile-nav">
-    <button class="mobile-close" aria-label="닫기">&times;</button>
-    <a href="/mission">병원미션</a>
-    <a href="/biomimetic">생체모방치의학</a>
-    <a href="/doctors">의료진</a>
-    <a href="/treatments">진료</a>
-    ${raw(coreTreatments.map((t) => `<a class="sub" href="/treatments/${t.slug}">— ${t.name}</a>`).join(''))}
-    <a href="/cases/gallery">비포 / 애프터</a>
-    <a href="/column">원장 칼럼</a>
-    <a href="/encyclopedia">백과사전</a>
-    <a href="/pricing">진료비용 안내</a>
-    <a href="/faq">자주 묻는 질문</a>
-    <a href="/directions">오시는 길</a>
-    <a href="/login" style="font-size:.88rem;opacity:.8">로그인 / 회원가입</a>
-    <a href="/reservation" class="link-arrow">예약 상담 →</a>
+  const col = (t: string, links: [string, string, boolean?][]) => `<div><p>${t}</p>${links.map(([h, n, core]) => `<a href="${h}">${n}${core ? '<em>핵심</em>' : ''}</a>`).join('')}</div>`
+  const has = (h: string, n: string, cols: string) => `<div class="has"><a href="${h}">${n}</a><div class="mega"><div class="mega-in">${cols}</div></div></div>`
+  const mob: [string, string, boolean?][] = [
+    ['/mission', '병원미션'], ['/biomimetic', '생체모방치의학'], ['/doctors', '의료진'], ['/treatments', '진료'],
+    ...coreTreatments.map((t): [string, string, boolean] => [`/treatments/${t.slug}`, t.name, true]),
+    ['/cases/gallery', '비포 / 애프터'], ['/column', '원장 칼럼'], ['/encyclopedia', '백과사전'], ['/pricing', '진료비용 안내'],
+    ['/faq', '자주 묻는 질문'], ['/directions', '오시는 길'], ['/login', '로그인 / 회원가입'], ['/reservation', '예약 상담'],
+  ]
+  return raw(`<header class="hd" id="hd">
+  <div class="hd-in">
+    <a class="logo" href="/" aria-label="${clinic.nameKo} 홈"><img class="l-n" src="/static/img/logo-night.png" alt="" width="1024" height="352"><img class="l-d" src="/static/img/logo-horizontal-color-t.png" alt="${clinic.nameKo}" width="1024" height="352"></a>
+    <nav class="gnb" aria-label="주 메뉴"><a href="/mission">병원미션</a><a href="/biomimetic">생체모방치의학</a><a href="/doctors">의료진</a>${
+      has('/treatments', '진료', treatmentGroups.map((g) => col(g, treatmentsByGroup(g).map((t): [string, string, boolean] => [`/treatments/${t.slug}`, t.name, t.category === 'core']))).join(''))}${
+      has('/cases/gallery', '콘텐츠',
+        col('케이스', [['/cases/gallery', '비포 / 애프터']]) +
+        col('지식', [['/column', '원장 칼럼'], ['/encyclopedia', '치과 백과사전']]) +
+        col('영상', [['/video', '병원 영상']]) +
+        col('안내', [['/pricing', '진료비용 안내'], ['/faq', '자주 묻는 질문'], ['/notice', '공지사항']]))}<a href="/directions">오시는 길</a></nav>
+    <div class="hd-r"><span id="pillSlot"></span><a class="hd-cta" href="/reservation">예약 상담 ${AR}</a>
+    <button class="tg" id="tg" aria-label="메뉴 열기" aria-expanded="false" aria-controls="mn"><i></i><i></i></button></div>
   </div>
-  `
+</header>
+<div class="mn" id="mn" hidden><nav aria-label="전체 메뉴">${mob.map(([h, n, sub]) => `<a href="${h}"${sub ? ' class="sub"' : ''}>${n}</a>`).join('')}</nav></div>`)
 }
 
-// --------- FOOTER ---------
+// --------- 바닥글 ---------
 function Footer(path = '') {
-  const sns = []
-  if (clinic.sns.instagram) sns.push(`<a href="${clinic.sns.instagram}" target="_blank" rel="noopener"><i class="fab fa-instagram"></i> 인스타그램</a>`)
-  if (clinic.sns.youtube) sns.push(`<a href="${clinic.sns.youtube}" target="_blank" rel="noopener"><i class="fab fa-youtube"></i> 유튜브</a>`)
-  if (clinic.sns.blog) sns.push(`<a href="${clinic.sns.blog}" target="_blank" rel="noopener"><i class="fas fa-blog"></i> 블로그</a>`)
-  if (clinic.sns.naverBooking) sns.push(`<a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener"><i class="fas fa-calendar-check"></i> 네이버 예약</a>`)
-  if (clinic.sns.naverPlace) sns.push(`<a href="${clinic.sns.naverPlace}" target="_blank" rel="noopener"><i class="fas fa-map-location-dot"></i> 네이버플레이스</a>`)
-  if (clinic.sns.kakaoChannel) sns.push(`<a href="${clinic.sns.kakaoChannel}" target="_blank" rel="noopener"><i class="fas fa-comment"></i> 카카오톡 채널</a>`)
-  return html`
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div>
-          <div class="logo logo-img" style="margin-bottom:1.4rem">
-            <img src="/static/img/logo-horizontal-color-t.png" alt="${clinic.nameKo}" width="360" height="124" decoding="async" />
-          </div>
-          <p style="max-width:320px;line-height:1.8;color:var(--mist)">
-            ${clinic.mission}
-          </p>
-        </div>
-        <div>
-          <p class="foot-title">바로가기</p>
-          <a href="/mission">병원미션</a>
-          <a href="/biomimetic">생체모방치의학</a>
-          <a href="/doctors">의료진</a>
-          <a href="/treatments">진료안내</a>
-          <a href="/cases/gallery">비포/애프터</a>
-        </div>
-        <div>
-          <p class="foot-title">안내</p>
-          <a href="/directions">오시는 길</a>
-          ${raw(path === HUB_PATH ? '' : hubA())}
-          <a href="/pricing">비용 안내</a>
-          <a href="/faq">자주 묻는 질문</a>
-          <a href="/notice">공지사항</a>
-          <a href="/reservation">예약 상담</a>
-          <a href="/signup">회원가입</a>
-          <a href="/login">로그인</a>
-        </div>
-        <div>
-          <p class="foot-title">연락처</p>
-          <a href="tel:${clinic.phoneRaw}"><i class="fas fa-phone" style="font-size:.8rem"></i> ${clinic.phone}</a>
-          <p style="margin-top:.8rem;color:var(--mist)">${clinic.address}</p>
-          <p style="color:var(--mist)">${clinic.subway}</p>
-          ${sns.length ? raw('<div style="margin-top:1rem;display:flex;flex-direction:column;gap:.2rem">' + sns.join('') + '</div>') : ''}
-        </div>
-      </div>
+  const out = (h: string | undefined, n: string) => (h ? `<a href="${h}" target="_blank" rel="noopener">${n}</a>` : '')
+  return raw(`<footer class="ft"><div class="w"><div class="ft-g"><div><img src="/static/img/logo-night.png" alt="${clinic.nameKo}" width="1024" height="352" loading="lazy"><span>${clinic.mission}</span></div>
+<div><p>바로가기</p><a href="/mission">병원미션</a><a href="/biomimetic">생체모방치의학</a><a href="/doctors">의료진</a><a href="/treatments">진료안내</a><a href="/cases/gallery">비포/애프터</a></div>
+<div><p>안내</p><a href="/directions">오시는 길</a>${path === HUB_PATH ? '' : hubA()}<a href="/pricing">비용 안내</a><a href="/faq">자주 묻는 질문</a><a href="/notice">공지사항</a><a href="/reservation">예약 상담</a><a href="/signup">회원가입</a><a href="/login">로그인</a></div>
+<div><p>연락처</p><a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>${out(clinic.sns.instagram, '인스타그램')}${out(clinic.sns.youtube, '유튜브')}${out(clinic.sns.blog, '블로그')}${out(clinic.sns.naverBooking, '네이버 예약')}${out(clinic.sns.naverPlace, '네이버플레이스')}${out(clinic.sns.kakaoChannel, '카카오톡 채널')}<span>${clinic.address}</span><span>${clinic.subway}</span></div></div>
+<p class="ft-l">${clinic.business.company} · 대표자 ${clinic.business.owner} · 사업자등록번호 ${clinic.business.bizNo} (부가가치세 면세사업자) · ${clinic.address} · 개업 ${clinic.business.openDate} · TEL ${clinic.phone}<br>
+본 사이트의 진료 정보는 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법과 결과가 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다. 의료광고는 관련 법령을 준수합니다.</p>
+<p class="ft-b"><span>&copy; ${new Date().getFullYear()} ${clinic.nameKo}. All rights reserved.</span><a href="/privacy">개인정보처리방침</a><a href="/terms">이용약관</a><a href="/sitemap.xml">사이트맵</a></p></div></footer>`)
+}
 
-      <p class="footer-legal">
-        ${clinic.business.company} · 대표자 ${clinic.business.owner} · 사업자등록번호 ${clinic.business.bizNo} (부가가치세 면세사업자) · ${clinic.address} · 개업 ${clinic.business.openDate} · TEL ${clinic.phone}<br>
-        본 사이트의 진료 정보는 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법과 결과가 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다. 의료광고는 관련 법령을 준수합니다.
-      </p>
-      <div class="footer-bottom">
-        <span>&copy; ${new Date().getFullYear()} ${clinic.nameKo}. All rights reserved.</span>
-        <span style="display:flex;gap:1.2rem">
-          <a href="/privacy">개인정보처리방침</a>
-          <a href="/terms">이용약관</a>
-          <a href="/sitemap.xml">사이트맵</a>
-        </span>
-      </div>
-    </div>
-  </footer>`
+// --------- 빠른 연결(PC 오른쪽 아래) · 휴대폰 아래 막대 ---------
+const IC = {
+  naver: '<path d="M5 6h14v13H5zM5 10h14M9 3v4M15 3v4M9 14.5l2 2 4-4"/>',
+  kakao: '<path d="M12 4.5c-4.7 0-8.3 2.8-8.3 6.4 0 2.3 1.5 4.3 3.8 5.4l-.8 3.2 3.6-2.3c.6.1 1.1.1 1.7.1 4.7 0 8.3-2.8 8.3-6.4s-3.6-6.4-8.3-6.4z"/>',
+  youtube: '<path d="M3.5 7.5c0-1.1.9-2 2-2h13c1.1 0 2 .9 2 2v9c0 1.1-.9 2-2 2h-13c-1.1 0-2-.9-2-2zM10 9.2v5.6l4.8-2.8z"/>',
+  place: '<path d="M12 21s6.5-6 6.5-11A6.5 6.5 0 0 0 5.5 10c0 5 6.5 11 6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z"/>',
+  tel: '<path d="M7 3.5 4.5 6c0 7.5 6 13.5 13.5 13.5l2.5-2.5-4-3-2 1.5c-2-.9-4-2.9-5-5L11 8.5z"/>',
+}
+function Quick() {
+  const q = (h: string | undefined, k: keyof typeof IC, n: string) => (h ? `<a href="${h}"${h.startsWith('http') ? ' target="_blank" rel="noopener"' : ''} aria-label="${n}" data-l="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></a>` : '')
+  return raw(`<nav class="qk" aria-label="빠른 연결">${q(clinic.sns.naverBooking, 'naver', '네이버 예약')}${q(clinic.sns.kakaoChannel, 'kakao', '카카오톡 상담')}${q(clinic.sns.youtube, 'youtube', '유튜브')}${q(clinic.sns.naverPlace, 'place', '네이버 플레이스')}${q(`tel:${clinic.phoneRaw}`, 'tel', `전화 ${clinic.phone}`)}</nav>
+<nav class="bar" aria-label="빠른 상담"><a href="tel:${clinic.phoneRaw}">전화</a><a href="${clinic.sns.kakaoChannel}" target="_blank" rel="noopener">카카오</a><a class="k" href="/reservation">예약 신청</a></nav>`)
 }
 
 // --------- FULL PAGE SHELL ---------
@@ -207,20 +94,7 @@ export function Layout(meta: SeoMeta, body: ReturnType<typeof html>) {
   const hasClinic = pageJsonLd.some((j) => j && typeof j === 'object' && (j as Record<string, unknown>)['@id'] === clinicId)
   const jsonLdArr = hasClinic ? pageJsonLd : [organizationSchema(), ...pageJsonLd]
 
-  const fabItems = [
-    clinic.sns.naverBooking ? `<a href="${clinic.sns.naverBooking}" target="_blank" rel="noopener" class="fab-item fab-naver" data-label="네이버 예약"><i class="fas fa-calendar-check"></i></a>` : '',
-    clinic.sns.kakaoChannel ? `<a href="${clinic.sns.kakaoChannel}" target="_blank" rel="noopener" class="fab-item fab-kakao" data-label="카카오톡 상담"><i class="fas fa-comment"></i></a>` : '',
-    clinic.sns.youtube ? `<a href="${clinic.sns.youtube}" target="_blank" rel="noopener" class="fab-item fab-youtube" data-label="유튜브"><i class="fab fa-youtube"></i></a>` : '',
-    clinic.sns.naverPlace ? `<a href="${clinic.sns.naverPlace}" target="_blank" rel="noopener" class="fab-item fab-place" data-label="네이버 플레이스"><i class="fas fa-location-dot"></i></a>` : '',
-    `<a href="tel:${clinic.phoneRaw}" class="fab-item fab-tel" data-label="전화 ${clinic.phone}"><i class="fas fa-phone"></i></a>`,
-  ].join('')
-  const fabHtml =
-    `<div class="fab" id="quick-fab">` +
-      `<div class="fab-menu" id="fab-menu" aria-hidden="true">${fabItems}</div>` +
-      `<button type="button" class="fab-toggle" id="fab-toggle" aria-expanded="false" aria-controls="fab-menu" aria-label="빠른 상담 메뉴 열기">` +
-        `<i class="fas fa-headset fab-ic-open"></i><i class="fas fa-xmark fab-ic-close"></i>` +
-      `</button>` +
-    `</div>`
+  const home = !meta.bodyClass
 
   return html`<!DOCTYPE html>
 <html lang="ko">
@@ -230,10 +104,10 @@ export function Layout(meta: SeoMeta, body: ReturnType<typeof html>) {
   <title>${meta.title}</title>
   <meta name="description" content="${meta.description}">
   <meta name="keywords" content="${meta.keywords || DEFAULT_KEYWORDS}">
-  <link rel="canonical" href="${canonical}">
+  ${meta.path ? raw(`<link rel="canonical" href="${canonical}">`) : ''}
   <link rel="alternate" type="application/rss+xml" title="${clinic.nameKo} 칼럼·공지 RSS" href="${clinic.domain}/rss.xml">
   <meta name="robots" content="${meta.robots || 'index, follow, max-image-preview:large'}">
-  <meta name="theme-color" content="${clinic.brand.paper}">
+  <meta name="theme-color" content="#0A0F18">
 
   <!-- 검색엔진 소유권 인증 (Search Engine Verification) -->
   <!-- 구글 서치콘솔 · 빙 웹마스터: Cloudflare DNS(TXT) 방식으로 인증 완료 — 메타태그 불필요 -->
@@ -250,7 +124,7 @@ export function Layout(meta: SeoMeta, body: ReturnType<typeof html>) {
   <meta property="og:site_name" content="${clinic.nameKo}">
   <meta property="og:title" content="${meta.title}">
   <meta property="og:description" content="${meta.description}">
-  <meta property="og:url" content="${canonical}">
+  ${meta.path ? raw(`<meta property="og:url" content="${canonical}">`) : ''}
   <meta property="og:image" content="${ogImage}">
   ${raw(meta.ogImageSize === null ? '' : `<meta property="og:image:width" content="${(meta.ogImageSize || [1200, 630])[0]}">
   <meta property="og:image:height" content="${(meta.ogImageSize || [1200, 630])[1]}">`)}
@@ -269,19 +143,15 @@ export function Layout(meta: SeoMeta, body: ReturnType<typeof html>) {
   <meta name="author" content="${clinic.nameKo}">
   <meta name="format-detection" content="telephone=yes">
 
-  <!-- Fonts — preconnect(crossorigin) + 본문 우선 폰트 preload 로 LCP 단축 -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- 서체 주소는 on.css 의 @font-face 와 글자까지 같아야 두 번 안 받는다. 서체를 바꾸면 파일 이름을 바꿀 것 -->
+  <!-- 스타일은 측정 스크립트보다 먼저. 파일 이름 뒤 ?v= 는 내용 해시(vite.config.ts) -->
+  <link rel="preload" as="font" type="font/woff2" href="/static/on/font/yo-9.woff2" crossorigin>
+  ${home ? raw(`<link rel="preload" as="font" type="font/woff2" href="/static/on/font/yo-1.woff2" crossorigin>`) : ''}
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preload" as="style" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;1,9..144,400&display=swap">
-  <link rel="preload" as="style" href="/static/css/app.css?v=${ASSET_VER}">
-  <link rel="stylesheet" href="/static/css/app.css?v=${ASSET_VER}">
-  ${meta.path === '/' ? raw(`<link rel="stylesheet" href="/static/css/immersive.css?v=${__IMMERSIVE_CSS_V__}">`) : ''}
-  <!-- FontAwesome 는 아이콘 전용 — 본문 렌더링 차단 방지 위해 비동기 로드 -->
-  <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
-  <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css"></noscript>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="/static/on/on.css?v=${__ON_CSS_V__}">
+  ${home ? '' : raw(`<link rel="stylesheet" href="/static/on/sub.css?v=${__SUB_CSS_V__}">`)}
+  ${raw(`<script>(function(d){d.classList.add('js');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)d.classList.add('${home ? 'fx' : 'sfx'}')})(document.documentElement)</script>`)}
 
   <link rel="icon" href="/favicon.ico?v=fav20261014" sizes="any">
   <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=fav20261014">
@@ -299,34 +169,20 @@ export function Layout(meta: SeoMeta, body: ReturnType<typeof html>) {
 <script>(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","yc84syrzew");</script>
 <script defer src="https://pf-dashboard-2nt.pages.dev/beacon.js"></script>
 </head>
-<body>
-  <div class="scroll-progress" aria-hidden="true"><i></i></div>
-  ${Header()}
-  <main>${body}</main>
-  ${Footer(meta.path)}
-  <nav class="sticky-cta" aria-label="빠른 상담">
-    <a href="tel:${clinic.phoneRaw}" class="call"><i class="fas fa-phone"></i><span>전화</span></a>
-    <a href="${clinic.sns.kakaoChannel}" target="_blank" rel="noopener" class="kakao"><i class="fas fa-comment"></i><span>카카오</span></a>
-    <a href="/reservation" class="book"><i class="fas fa-calendar-check"></i><span>예약 신청</span></a>
-  </nav>
-
-  <!-- 우하단 플로팅 빠른 연결 — PC 는 항상 펼침(원장 요청), 모바일은 기본 접힘·하단 고정 바 위쪽 -->
-  ${raw(fabHtml)}
-  <script src="/static/js/regions.js?v=${ASSET_VER}" defer></script>
-  <script src="/static/js/minimal.js?v=${ASSET_VER}" defer></script>
-  ${meta.path === '/' ? raw(`<!-- 메인 스크롤 몰입 연출 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-  <script src="/static/js/immersive.js?v=${__IMMERSIVE_JS_V__}" defer></script>`) : ''}
+<body${raw(home ? meta.bodyAttrs || '' : ` class="sub p-${meta.bodyClass}"`)}>
+<a class="skip" href="#main">본문 바로가기</a>
+${home ? raw('<div class="bgx" aria-hidden="true"></div>') : ''}
+${Header()}
+${body}
+${Footer(meta.path)}
+${Quick()}
+${raw(home ? `<script src="/static/on/on.js?v=${__ON_JS_V__}" defer></script>` : `<script src="/static/on/sub.js?v=${__SUB_JS_V__}" defer></script>`)}
 </body>
 </html>`
 }
 
-// --------- Breadcrumb component ---------
-export function Breadcrumb(items: { name: string; url: string }[]) {
-  return html`<div class="container"><nav class="breadcrumb" aria-label="이동 경로">
-    ${raw(items.map((it, i) => i < items.length - 1
-      ? `<a href="${it.url}">${it.name}</a><i class="fas fa-chevron-right"></i>`
-      : `<span>${it.name}</span>`).join(''))}
-  </nav></div>`
+// --------- 하위 쪽 틀: 첫 장면 + 본문 판 + 끝 띠 ---------
+type Part = ReturnType<typeof html> | ReturnType<typeof raw>
+export function Sub(top: Part, inner: Part, end: Part | string = '') {
+  return html`<main id="main">${top}<div class="sheet">${inner}</div>${end}</main>`
 }

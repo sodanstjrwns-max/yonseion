@@ -1,5 +1,6 @@
 import { html, raw } from 'hono/html'
-import { Layout, Breadcrumb } from '../components/layout'
+import { Layout, Sub } from '../components/layout'
+import { AR, band, glyph, hero } from '../components/skin'
 import { articleEndCta } from '../components/article-end-cta'
 import { clinic } from '../data/clinic'
 import { hubA } from '../lib/hub-link'
@@ -62,23 +63,14 @@ function enrichHtml(x: Enrichment, term: string): string {
   const txs = (x.relatedTreatments || []).map((s) => getTreatment(s)).filter(Boolean)
   return [
     x.sections.map((b) => `<h2>${esc(b.h)}</h2><p>${esc(b.p)}</p>`).join(''),
-    `<h2>${esc(term)} 자주 묻는 질문</h2><div class="enc-faq">${x.faqs.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>`,
+    `<h2>${esc(term)} 자주 묻는 질문</h2><div class="enc-faq">${x.faqs.map((f) => `<details class="qa"><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')}</div>`,
     terms.length || txs.length
       ? `<h2>함께 보면 좋은 내용</h2><ul class="enc-rel">${txs.map((t) => `<li><a href="/treatments/${t!.slug}">진료 안내 · ${esc(t!.name)}</a></li>`).join('')}${terms.map((r) => `<li><a href="/encyclopedia/${r.s}">${esc(r.t!)}</a></li>`).join('')}</ul>`
       : '',
   ].join('')
 }
-const ENRICH_STYLE = `<style>
-.enc-faq details{border-bottom:1px solid var(--line);padding:.2rem 0}
-.enc-faq summary{cursor:pointer;font-weight:600;color:var(--ink);padding:1rem 0;list-style:none}
-.enc-faq summary::-webkit-details-marker{display:none}
-.enc-faq summary::before{content:'Q. ';color:var(--gold-2)}
-.enc-faq details p{margin:0 0 1rem}
-.enc-rel{list-style:none;margin:0 0 1.4rem;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
-.enc-rel li{margin:0}
-.enc-rel a{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:.35rem .9rem;font-size:.86rem;text-decoration:none;color:var(--ink);background:#fff}
-.enc-rel a:hover{border-color:var(--gold);color:var(--gold-2)}
-</style>`
+/** 첫 장면 뒤에 켜지는 글자 — 용어의 첫 글자 */
+const firstGlyph = (term: string) => glyph(Array.from(term.replace(/[^가-힣A-Za-z0-9]/g, ''))[0] || '온')
 
 export function EncyclopediaIndex() {
   const crumb = [{ name: '홈', url: '/' }, { name: '치과 백과사전', url: '/encyclopedia' }]
@@ -94,108 +86,65 @@ export function EncyclopediaIndex() {
     url: `${clinic.domain}/encyclopedia`,
   }
 
+  const top = hero({ ring: 'arc', obj: glyph('ㄱ'), crumb, eb: 'Encyclopedia', h1: '치과 백과사전', lead: `<p class="ld">진료실에서 자주 등장하는 용어 ${total}개를, 환자의 언어로 풀어 설명합니다.</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">Encyclopedia</p>
-      <h1>치과 백과사전</h1>
-      <p class="lead">진료실에서 자주 등장하는 용어 ${total}개를, 환자의 언어로 풀어 설명합니다.</p>
-    </div>
-  </section>
-  ${Breadcrumb(crumb)}
-
   <section class="section--tight">
     <div class="container">
 
       <!-- 심층 해설 (리치 레이어) -->
       ${raw(encycloCategories.map((cat) => `
-        <div data-reveal style="margin-bottom:3.5rem">
-          <h2 style="font-family:var(--serif-kr);font-size:var(--t-h3);margin-bottom:1.4rem">${cat}</h2>
+        <div>
+          <h2>${cat}</h2>
           <div class="cards cards--3">
             ${encyclopedia.filter((e) => e.category === cat).map((e) => `
-              <a href="/encyclopedia/${e.slug}" class="card" style="border:1px solid var(--line);border-radius:4px;padding:1.6rem;gap:.6rem">
+              <a href="/encyclopedia/${e.slug}" class="card">
                 <span class="tag">${e.termEn}</span>
-                <h3 style="font-size:1.2rem;margin:0">${e.term}</h3>
-                <p style="font-size:.88rem;line-height:1.7">${e.oneLiner.slice(0, 72)}…</p>
-                <span class="link-arrow" style="font-size:.85rem;margin-top:auto">자세히 <i class="fas fa-arrow-right"></i></span>
+                <h3>${e.term}</h3>
+                <p>${e.oneLiner.slice(0, 72)}…</p>
+                <span class="link-arrow">자세히</span>
               </a>`).join('')}
           </div>
         </div>`).join(''))}
 
       <!-- 용어 사전 (경량 레이어) -->
-      <div id="glossary-section" data-reveal style="margin-top:4.5rem;padding-top:3rem;border-top:1px solid var(--line)">
-        <h2 style="font-family:var(--serif-kr);font-size:var(--t-h3);margin-bottom:.6rem">치과 용어 사전 <span style="font-size:.9rem;color:var(--mist);font-family:var(--sans)">검색 목록 ${glossary.length}개 · 그중 ${stats.overlap}개는 위 심층 해설로 연결</span></h2>
-        <p class="muted" style="margin-bottom:1.6rem;font-size:.92rem">검색하거나 분류를 선택해 원하는 용어를 찾아보세요.</p>
+      <div id="glossary-section">
+        <h2>치과 용어 사전 <span>검색 목록 ${glossary.length}개 · 그중 ${stats.overlap}개는 위 심층 해설로 연결</span></h2>
+        <p class="muted">검색하거나 분류를 선택해 원하는 용어를 찾아보세요.</p>
 
-        <div style="display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;margin-bottom:1.8rem">
-          <input type="search" id="glossary-search" placeholder="용어 검색 (예: 임플란트, 신경치료…)"
-            style="flex:1;min-width:220px;max-width:380px;padding:.7rem 1rem;border:1px solid var(--line);border-radius:4px;font-size:.95rem;background:#fff" />
+        <div>
+          <input type="search" id="glossary-search" placeholder="용어 검색 (예: 임플란트, 신경치료…)" aria-label="용어 검색" />
         </div>
-        <nav id="glossary-filter" aria-label="용어 분류" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:2.2rem">
-          <button class="gf-btn is-active" data-cat="all" style="padding:.42rem .9rem;border:1px solid var(--gold);border-radius:999px;background:var(--gold);color:#fff;font-size:.83rem;cursor:pointer">전체</button>
-          ${raw(glossaryCategories.map((cat) => `<button class="gf-btn" data-cat="${esc(cat)}" style="padding:.42rem .9rem;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink);font-size:.83rem;cursor:pointer">${esc(cat)}</button>`).join(''))}
+        <nav id="glossary-filter" aria-label="용어 분류">
+          <button class="gf-btn is-active" data-cat="all">전체</button>
+          ${raw(glossaryCategories.map((cat) => `<button class="gf-btn" data-cat="${esc(cat)}">${esc(cat)}</button>`).join(''))}
         </nav>
 
         <div id="glossary-list">
           ${raw(glossaryCategories.map((cat) => `
-          <section class="glossary-group" data-cat="${esc(cat)}" style="margin-bottom:2.6rem">
-            <h3 style="font-size:1.05rem;color:var(--gold-2);margin-bottom:1rem;letter-spacing:.04em">${esc(cat)}</h3>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.7rem">
+          <section class="glossary-group" data-cat="${esc(cat)}">
+            <h3>${esc(cat)}</h3>
+            <div>
               ${glossary.filter((e) => e.category === cat).map((e) => `
-              <a href="/encyclopedia/${e.slug}" class="glossary-term" data-term="${esc(e.term)} ${esc(e.termEn)}"
-                 style="display:block;border:1px solid var(--line);border-radius:4px;padding:.85rem 1rem;background:#fff;text-decoration:none;color:inherit">
-                <strong style="font-size:.95rem;display:block;margin-bottom:.2rem">${esc(e.term)}</strong>
-                <span style="font-size:.78rem;color:var(--mist)">${esc(e.termEn)}</span>
+              <a href="/encyclopedia/${e.slug}" class="glossary-term" data-term="${esc(e.term)} ${esc(e.termEn)}">
+                <strong>${esc(e.term)}</strong>
+                <span>${esc(e.termEn)}</span>
               </a>`).join('')}
             </div>
           </section>`).join(''))}
         </div>
-        <p id="glossary-empty" class="muted" style="display:none;padding:2rem 0;text-align:center">검색 결과가 없습니다. 다른 키워드로 시도해 보세요.</p>
+        <p id="glossary-empty" class="muted" hidden>검색 결과가 없습니다. 다른 키워드로 시도해 보세요.</p>
       </div>
     </div>
   </section>
 
-  <script>
-  (function(){
-    var search = document.getElementById('glossary-search');
-    var btns = document.querySelectorAll('#glossary-filter .gf-btn');
-    var groups = document.querySelectorAll('.glossary-group');
-    var empty = document.getElementById('glossary-empty');
-    var activeCat = 'all';
-    function apply(){
-      var q = (search.value || '').trim().toLowerCase();
-      var visible = 0;
-      groups.forEach(function(g){
-        var catOk = activeCat === 'all' || g.dataset.cat === activeCat;
-        var groupVisible = 0;
-        g.querySelectorAll('.glossary-term').forEach(function(t){
-          var hit = catOk && (!q || t.dataset.term.toLowerCase().indexOf(q) > -1);
-          t.style.display = hit ? '' : 'none';
-          if (hit) groupVisible++;
-        });
-        g.style.display = groupVisible ? '' : 'none';
-        visible += groupVisible;
-      });
-      empty.style.display = visible ? 'none' : '';
-    }
-    search && search.addEventListener('input', apply);
-    btns.forEach(function(b){
-      b.addEventListener('click', function(){
-        activeCat = b.dataset.cat;
-        btns.forEach(function(x){ x.classList.remove('is-active'); x.style.background='#fff'; x.style.color='var(--ink)'; x.style.borderColor='var(--line)'; });
-        b.classList.add('is-active'); b.style.background='var(--gold)'; b.style.color='#fff'; b.style.borderColor='var(--gold)';
-        apply();
-      });
-    });
-  })();
-  </script>
   `
   return Layout({
     title: `치과 백과사전 — 치과 용어 ${total}개 총정리 | ${clinic.nameKo}`,
     description: `생체모방치의학, 러버댐, IDS, 올온엑스부터 임플란트·신경치료·교정 용어까지 — 치과 용어 ${total}개를 환자의 언어로 설명하는 ${clinic.nameKo} 백과사전.`,
     path: '/encyclopedia',
+    bodyClass: 'eni',
     jsonLd: [breadcrumbSchema(crumb), termSetSchema],
-  }, body)
+  }, Sub(top, body, band()))
 }
 
 export function EncyclopediaDetail(slug: string) {
@@ -213,42 +162,34 @@ export function EncyclopediaDetail(slug: string) {
     ...(enrich ? enrich.faqs : []),
   ]
 
+  const top = hero({ ring: 'arc', obj: firstGlyph(entry.term), crumb, eb: `${entry.category} · ${entry.termEn}`, h1: entry.term, lead: `<p class="ld" id="encyclo-answer">${entry.oneLiner}</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">${entry.category} · ${entry.termEn}</p>
-      <h1 style="font-size:var(--t-h2)">${entry.term}</h1>
-      <p class="lead" id="encyclo-answer">${entry.oneLiner}</p>
-    </div>
-  </section>
-  ${Breadcrumb(crumb)}
-
   <section class="section--tight">
     <div class="container">
       <div class="detail-grid">
-        <article class="prose" data-reveal>
+        <article class="prose">
           ${raw(entry.body.map((b) => `<h2>${b.h}</h2><p>${b.p}</p>`).join(''))}
-          ${raw(enrich ? ENRICH_STYLE + enrichHtml(enrich, entry.term) : '')}
-          <p class="muted enc-review" style="font-size:.82rem;margin-top:2.5rem">일반 건강정보입니다. 진료 판단은 내원 상담에서 원장이 직접 합니다. · 최종 수정 <time datetime="${reviewed}">${reviewed}</time></p>
-          <p class="muted" style="font-size:.8rem;margin-top:.6rem">※ 본 내용은 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법이 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다.</p>
+          ${raw(enrich ? enrichHtml(enrich, entry.term) : '')}
+          <p class="muted enc-review">일반 건강정보입니다. 진료 판단은 내원 상담에서 원장이 직접 합니다. · 최종 수정 <time datetime="${reviewed}">${reviewed}</time></p>
+          <p class="muted">※ 본 내용은 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법이 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다.</p>
           ${raw(articleEndCta())}
         </article>
         <aside class="sidebar">
           ${raw(related.length ? `
           <div class="sidebar-box">
             <h3>관련 진료</h3>
-            ${related.map((t) => `<a href="/treatments/${t!.slug}">${t!.name}</a>`).join('')}
+            ${related.map((t) => `<a href="/treatments/${t!.slug}">${t!.name} ${AR}</a>`).join('')}
           </div>` : '')}
           ${raw(others.length ? `
           <div class="sidebar-box">
             <h3>같은 분류의 용어</h3>
-            ${others.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term}</a>`).join('')}
+            ${others.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term} ${AR}</a>`).join('')}
           </div>` : '')}
           <div class="sidebar-box">
             <h3>상담</h3>
-            <a href="/reservation">예약 상담 신청</a>
-            <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
-            <p style="margin:.8rem 0 0;font-size:.84rem;line-height:1.7">위치·진료시간 안내: ${raw(hubA())}</p>
+            <a href="/reservation">예약 상담 신청 ${AR}</a>
+            <a href="tel:${clinic.phoneRaw}">${clinic.phone} ${AR}</a>
+            <p>위치·진료시간 안내: ${raw(hubA())}</p>
           </div>
         </aside>
       </div>
@@ -259,6 +200,7 @@ export function EncyclopediaDetail(slug: string) {
     title: `${entry.term}이란? | 치과 백과사전 | ${clinic.nameKo}`,
     description: encDesc(entry.oneLiner, entry.term, (entry as any).termEn, (entry as any).category),
     path: `/encyclopedia/${entry.slug}`,
+    bodyClass: 'end1',
     robots: isThinEncyclo(entry) ? NOINDEX_FOLLOW : undefined,
     jsonLd: [
       breadcrumbSchema(crumb),
@@ -274,7 +216,7 @@ export function EncyclopediaDetail(slug: string) {
       ...(faqEntries.length ? [faqSchema(faqEntries)] : []),
       speakableSchema(['#encyclo-answer']),
     ],
-  }, body)
+  }, Sub(top, body))
 }
 
 // 경량 용어 상세 페이지 (glossary 레이어)
@@ -299,48 +241,40 @@ export function GlossaryDetail(slug: string) {
     inDefinedTermSet: { '@type': 'DefinedTermSet', name: `${clinic.nameKo} 치과 백과사전`, url: `${clinic.domain}/encyclopedia` },
   }
 
+  const top = hero({ ring: 'arc', obj: firstGlyph(entry.term), crumb, eb: `${entry.category} · ${entry.termEn}`, h1: entry.term, lead: `<p class="ld" id="encyclo-answer">${entry.def}</p>` })
   const body = html`
-  <section class="page-hero">
-    <div class="container">
-      <p class="eyebrow">${entry.category} · ${entry.termEn}</p>
-      <h1 style="font-size:var(--t-h2)">${entry.term}</h1>
-      <p class="lead" id="encyclo-answer">${entry.def}</p>
-    </div>
-  </section>
-  ${Breadcrumb(crumb)}
-
   <section class="section--tight">
     <div class="container">
       <div class="detail-grid">
-        <article class="prose" data-reveal>
-          ${raw(enrich ? ENRICH_STYLE + enrichHtml(enrich, entry.term) : `<h2>${entry.term}(${entry.termEn})이란?</h2>
+        <article class="prose">
+          ${raw(enrich ? enrichHtml(enrich, entry.term) : `<h2>${entry.term}(${entry.termEn})이란?</h2>
           <p>${entry.def}</p>
           ${related.length ? `<h2>관련 진료 안내</h2><p>${entry.term}와(과) 관련된 진료가 궁금하시다면 ${related.map((t) => `<a href="/treatments/${t!.slug}">${t!.name}</a>`).join(', ')} 페이지에서 더 자세한 내용을 확인하실 수 있습니다.</p>` : ''}`)}
-          <p class="muted enc-review" style="font-size:.82rem;margin-top:2.5rem">일반 건강정보입니다. 진료 판단은 내원 상담에서 원장이 직접 합니다. · 최종 수정 <time datetime="${reviewed}">${reviewed}</time></p>
-          <p class="muted" style="font-size:.8rem;margin-top:.6rem">※ 본 내용은 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법이 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다.</p>
+          <p class="muted enc-review">일반 건강정보입니다. 진료 판단은 내원 상담에서 원장이 직접 합니다. · 최종 수정 <time datetime="${reviewed}">${reviewed}</time></p>
+          <p class="muted">※ 본 내용은 일반적인 의학 정보이며, 개인의 상태에 따라 진단·치료 방법이 다를 수 있습니다. 정확한 내용은 내원하여 전문의와 상담하시기 바랍니다.</p>
           ${raw(articleEndCta())}
         </article>
         <aside class="sidebar">
           ${raw(related.length ? `
           <div class="sidebar-box">
             <h3>관련 진료</h3>
-            ${related.map((t) => `<a href="/treatments/${t!.slug}">${t!.name}</a>`).join('')}
+            ${related.map((t) => `<a href="/treatments/${t!.slug}">${t!.name} ${AR}</a>`).join('')}
           </div>` : '')}
           ${raw(richSame.length ? `
           <div class="sidebar-box">
             <h3>심층 해설 읽어보기</h3>
-            ${richSame.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term}</a>`).join('')}
+            ${richSame.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term} ${AR}</a>`).join('')}
           </div>` : '')}
           ${raw(sameCategory.length ? `
           <div class="sidebar-box">
             <h3>같은 분류의 용어</h3>
-            ${sameCategory.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term}</a>`).join('')}
+            ${sameCategory.map((e) => `<a href="/encyclopedia/${e.slug}">${e.term} ${AR}</a>`).join('')}
           </div>` : '')}
           <div class="sidebar-box">
             <h3>상담</h3>
-            <a href="/reservation">예약 상담 신청</a>
-            <a href="tel:${clinic.phoneRaw}">${clinic.phone}</a>
-            <p style="margin:.8rem 0 0;font-size:.84rem;line-height:1.7">위치·진료시간 안내: ${raw(hubA())}</p>
+            <a href="/reservation">예약 상담 신청 ${AR}</a>
+            <a href="tel:${clinic.phoneRaw}">${clinic.phone} ${AR}</a>
+            <p>위치·진료시간 안내: ${raw(hubA())}</p>
           </div>
         </aside>
       </div>
@@ -351,6 +285,7 @@ export function GlossaryDetail(slug: string) {
     title: `${entry.term}(${entry.termEn})이란? | 치과 백과사전 | ${clinic.nameKo}`,
     description: encDesc(entry.def, entry.term, entry.termEn, entry.category),
     path: `/encyclopedia/${entry.slug}`,
+    bodyClass: 'end1',
     robots: isThinGlossary(entry) ? NOINDEX_FOLLOW : undefined, // 한 문장 정의만 있는 경량 용어 → noindex, follow
     jsonLd: [
       breadcrumbSchema(crumb),
@@ -366,5 +301,5 @@ export function GlossaryDetail(slug: string) {
       ...(enrich ? [faqSchema(enrich.faqs)] : []),
       speakableSchema(['#encyclo-answer']),
     ],
-  }, body)
+  }, Sub(top, body))
 }

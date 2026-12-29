@@ -14,15 +14,6 @@ export const VIDEO_MAX = 200 * 1024 * 1024
 
 const FIG_RE = /<figure\b[^>]*\bclass="[^"]*\bart-video\b[^"]*"[^>]*>[\s\S]*?<\/figure>/gi
 
-export const hasArticleVideo = (html: string) => /\bart-video\b/.test(html || '')
-
-export const ARTICLE_VIDEO_CSS = `
-  .prose .art-video{margin:2.2rem auto;max-width:100%}
-  .prose .art-video video,.prose .art-video iframe{display:block;width:100%;height:auto;aspect-ratio:16/9;border:0;border-radius:12px;background:#0d1524}
-  .prose .art-video.is-tall{max-width:min(360px,100%)}
-  .prose .art-video.is-tall video,.prose .art-video.is-tall iframe{aspect-ratio:9/16}
-  .prose .art-video figcaption{margin-top:.7rem;text-align:center;font-size:.86rem;line-height:1.6;color:var(--mist);word-break:keep-all}`
-
 const unesc = (s: string) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
 
 /** 본문 영상 → VideoObject. 미리보기 사진이 없는 영상은 넣지 않는다(구글 필수 항목). */
