@@ -328,7 +328,7 @@ export function ColumnsPage(items: Column[], pageQ = 1, treatment?: string) {
           const thumb = columnThumbLite(col.thumbnail)?.src || col.thumbnail
           const alt = `${col.title}${doc ? ` — ${doc.name} ${doc.role}` : ''}`
           const media = thumb
-            ? `<span class="col-thumb"><img src="${thumb.replace(/^(\/static\/.*)\.jpe?g$/i, '$1.webp')}" alt="${alt.replace(/"/g, '&quot;')}" loading="lazy" decoding="async"></span>`
+            ? `<span class="col-thumb"><img src="${thumb.replace(/^(\/static\/img\/photos\/.*)\.jpe?g$/i, '$1.webp')}" alt="${alt.replace(/"/g, '&quot;')}" loading="lazy" decoding="async"></span>`
             : `<span class="col-thumb col-thumb--ph" aria-hidden="true"></span>`
           return `
           <a class="col-card" href="/column/${col.slug}">
